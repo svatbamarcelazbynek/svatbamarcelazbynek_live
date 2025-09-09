@@ -751,11 +751,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (photoData.isVerified) {
             const challenge = await storage.getQuestChallenge(questId);
             if (challenge) {
+              const newPhotosUploaded = progress.photosUploaded + 1;
+              const isCompleted = newPhotosUploaded >= challenge.targetPhotos;
+              
               await storage.updateQuestProgress(
                 progress.id, 
-                progress.photosUploaded + 1,
-                progress.photosUploaded + 1 >= challenge.targetPhotos
+                newPhotosUploaded,
+                isCompleted
               );
+              
+              // Award experience points for verified photo upload
+              try {
+                const { levelSystem } = await import("./level-system");
+                await levelSystem.addExperience(req.user.email, 10, "nahrání fotky");
+                
+                // Award bonus experience and check for quest completion
+                if (isCompleted) {
+                  await levelSystem.addExperience(req.user.email, challenge.points, `dokončení výzvy "${challenge.title}"`);
+                  
+                  // Log quest completion for achievements
+                  await storage.logUserBehavior({
+                    userEmail: req.user.email,
+                    actionType: 'quest_complete',
+                    details: `Dokončil výzvu: ${challenge.title}`,
+                    pointsEarned: challenge.points
+                  });
+                  
+                  console.log(`🎉 Challenge completed! ${req.user.email} earned ${challenge.points} points for "${challenge.title}"`);
+                }
+                
+                // Log photo upload action
+                await storage.logUserBehavior({
+                  userEmail: req.user.email,
+                  actionType: 'photo_upload',
+                  details: `Nahrál fotku pro výzvu: ${challenge.title}`,
+                  pointsEarned: 10
+                });
+                
+                // Check for new achievements
+                const { achievementSystem } = await import("./achievement-system");
+                await achievementSystem.checkUserAchievements(req.user.email);
+                
+              } catch (levelError) {
+                console.error("Failed to award experience points:", levelError);
+              }
             }
           }
         } catch (error) {
