@@ -186,10 +186,26 @@ export class AchievementSystem {
 
     switch (achievement.requirement.action) {
       case 'upload_photo':
-        return relevantActions.filter(log => log.actionType === 'photo_upload').length;
+        // Check both behavior logs and actual uploaded photos
+        try {
+          const uploadedPhotos = await storage.getUploadedPhotos();
+          const userPhotos = uploadedPhotos.filter(p => p.uploaderName === userId);
+          const loggedUploads = relevantActions.filter(log => log.actionType === 'photo_upload').length;
+          return Math.max(userPhotos.length, loggedUploads);
+        } catch (error) {
+          return relevantActions.filter(log => log.actionType === 'photo_upload').length;
+        }
       
       case 'complete_challenge':
-        return relevantActions.filter(log => log.actionType === 'quest_complete').length;
+        // Also check actual quest progress for completed challenges
+        try {
+          const questProgress = await storage.getQuestProgressByParticipant(userId);
+          const completedQuests = questProgress.filter(p => p.isCompleted).length;
+          const loggedCompletions = relevantActions.filter(log => log.actionType === 'quest_complete').length;
+          return Math.max(completedQuests, loggedCompletions);
+        } catch (error) {
+          return relevantActions.filter(log => log.actionType === 'quest_complete').length;
+        }
       
       case 'like_photos':
         return relevantActions.filter(log => log.actionType === 'photo_like').length;
