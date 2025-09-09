@@ -517,10 +517,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = await storage.togglePhotoLike(photoId, userEmail);
 
       // Odeslat notifikaci o novém lajku
-      if (global.io && result.action === 'liked') {
+      if ((global as any).io && result.action === 'liked') {
         const photo = await storage.getUploadedPhoto(photoId);
         if (photo) {
-          global.io.emit('photo-liked', {
+          (global as any).io.emit('photo-liked', {
             photoId: photoId,
             likerName: req.user?.firstName || req.user?.email?.split('@')[0] || 'Anonym',
             totalLikes: result.likes,
@@ -597,10 +597,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Odeslat notifikaci o novém komentáři
-      if (global.io) {
+      if ((global as any).io) {
         const photo = await storage.getUploadedPhoto(photoId);
         if (photo) {
-          global.io.emit('comment-added', {
+          (global as any).io.emit('comment-added', {
             photoId: photoId,
             commenterName: userName,
             content: content.trim(),
