@@ -54,12 +54,12 @@ export default function HeroSection() {
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in" style={{animationDelay: '0.6s'}}>
               <Link href="/photo-quest">
-                <GlassButton variant="primary" size="lg" className="w-full sm:w-auto min-w-[180px]">
+                <GlassButton variant="primary" size="lg" className="w-full sm:w-auto sm:min-w-[180px] min-w-[160px]">
                   📸 Začít Photo Quest
                 </GlassButton>
               </Link>
               <Link href="/details">
-                <GlassButton variant="secondary" size="lg" className="w-full sm:w-auto min-w-[180px]">
+                <GlassButton variant="secondary" size="lg" className="w-full sm:w-auto sm:min-w-[180px] min-w-[160px]">
                   💍 Detaily svatby
                 </GlassButton>
               </Link>

@@ -637,6 +637,37 @@
   animation: pulse-once 0.6s ease-out;
 }
 
+/* Respektujeme preference uživatele pro redukované animace */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-heart-beat,
+  .animate-pulse-once {
+    animation: none !important;
+  }
+  
+  .heart-decoration {
+    animation: none !important;
+  }
+}
+
+/* Optimalizace pro mobilní zařízení */
+@media (max-width: 640px) {
+  /* Zajistíme dostatečný touch target pro tlačítka */
+  button, .cursor-pointer {
+    min-height: 44px; /* iOS doporučená minimální velikost */
+  }
+  
+  /* Vylepšíme spacing pro touch použití */
+  .space-y-2 > * + * {
+    margin-top: 0.75rem;
+  }
+  
+  /* Menší animace pro mobilní výkon */
+  .animate-heart-beat {
+    animation-duration: 1.5s;
+  }
+}
+
 /* Upravené zaoblení všech komponentů */
 .space-y-6 > * {
   border-radius: 1rem !important;
@@ -685,4 +716,35 @@
 
 .animate-pulse-once {
   animation: pulse-once 0.6s ease-out;
+}
+
+/* Respektujeme preference uživatele pro redukované animace */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-heart-beat,
+  .animate-pulse-once {
+    animation: none !important;
+  }
+  
+  .heart-decoration {
+    animation: none !important;
+  }
+}
+
+/* Optimalizace pro mobilní zařízení */
+@media (max-width: 640px) {
+  /* Zajistíme dostatečný touch target pro tlačítka */
+  button, .cursor-pointer {
+    min-height: 44px; /* iOS doporučená minimální velikost */
+  }
+  
+  /* Vylepšíme spacing pro touch použití */
+  .space-y-2 > * + * {
+    margin-top: 0.75rem;
+  }
+  
+  /* Menší animace pro mobilní výkon */
+  .animate-heart-beat {
+    animation-duration: 1.5s;
+  }
 }
