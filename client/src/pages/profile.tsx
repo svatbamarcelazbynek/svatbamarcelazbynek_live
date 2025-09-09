@@ -19,9 +19,38 @@ import {
   GamepadIcon
 } from "lucide-react";
 
+// Define types for better TypeScript support
+interface UserLevel {
+  level: number;
+  experience: number;
+  experienceToNext: number;
+  title: string;
+  badge?: string;
+}
+
+interface UserAchievement {
+  achievementId: string;
+  unlockedAt: string;
+  progress: number;
+}
+
+interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  rarity: string;
+  points: number;
+}
+
+interface UserStreaks {
+  photoUpload: { count: number; lastActivity: string | null };
+  questCompletion: { count: number; lastActivity: string | null };
+}
+
 export default function Profile() {
   // Fetch user level with optimized caching
-  const { data: userLevel, isLoading: levelLoading, error: levelError } = useQuery({
+  const { data: userLevel, isLoading: levelLoading, error: levelError } = useQuery<UserLevel>({
     queryKey: ["/api/user/level"],
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
@@ -31,7 +60,7 @@ export default function Profile() {
   });
 
   // Fetch user achievements with optimized caching
-  const { data: userAchievements = [], isLoading: achievementsLoading, error: achievementsError } = useQuery({
+  const { data: userAchievements = [], isLoading: achievementsLoading, error: achievementsError } = useQuery<UserAchievement[]>({
     queryKey: ["/api/user/achievements"],
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
@@ -41,7 +70,7 @@ export default function Profile() {
   });
 
   // Fetch all achievements in parallel - remove dependency
-  const { data: allAchievements = [], isLoading: allAchievementsLoading } = useQuery({
+  const { data: allAchievements = [], isLoading: allAchievementsLoading } = useQuery<Achievement[]>({
     queryKey: ["/api/achievements"],
     staleTime: 30 * 60 * 1000, // 30 minutes - static data
     gcTime: 60 * 60 * 1000, // 1 hour
@@ -51,7 +80,7 @@ export default function Profile() {
   });
 
   // Fetch user streaks with optimized caching
-  const { data: userStreaks, isLoading: streaksLoading, error: streaksError } = useQuery({
+  const { data: userStreaks, isLoading: streaksLoading, error: streaksError } = useQuery<UserStreaks>({
     queryKey: ["/api/user/streaks"],
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
