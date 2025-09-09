@@ -22,8 +22,7 @@ import {
 export default function Profile() {
   // Fetch user level with optimized caching
   const { data: userLevel, isLoading: levelLoading, error: levelError } = useQuery({
-    queryKey: ["user", "level"],
-    queryFn: () => fetch("/api/user/level").then(res => res.json()),
+    queryKey: ["/api/user/level"],
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
@@ -33,8 +32,7 @@ export default function Profile() {
 
   // Fetch user achievements with optimized caching
   const { data: userAchievements = [], isLoading: achievementsLoading, error: achievementsError } = useQuery({
-    queryKey: ["user", "achievements"],
-    queryFn: () => fetch("/api/user/achievements").then(res => res.json()),
+    queryKey: ["/api/user/achievements"],
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
@@ -44,8 +42,7 @@ export default function Profile() {
 
   // Fetch all achievements in parallel - remove dependency
   const { data: allAchievements = [], isLoading: allAchievementsLoading } = useQuery({
-    queryKey: ["achievements", "all"],
-    queryFn: () => fetch("/api/achievements").then(res => res.json()),
+    queryKey: ["/api/achievements"],
     staleTime: 30 * 60 * 1000, // 30 minutes - static data
     gcTime: 60 * 60 * 1000, // 1 hour
     retry: 1,
@@ -55,8 +52,7 @@ export default function Profile() {
 
   // Fetch user streaks with optimized caching
   const { data: userStreaks, isLoading: streaksLoading, error: streaksError } = useQuery({
-    queryKey: ["user", "streaks"],
-    queryFn: () => fetch("/api/user/streaks").then(res => res.json()),
+    queryKey: ["/api/user/streaks"],
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
