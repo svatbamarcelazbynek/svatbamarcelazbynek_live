@@ -107,12 +107,6 @@ function AdminPageContent() {
     queryFn: () => apiRequest("/api/quest-challenges"),
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Obnovuj každých 30 sekund
-    onSuccess: (data) => {
-      console.log('Admin challenges loaded:', data?.length || 0, 'challenges');
-    },
-    onError: (error) => {
-      console.error('Failed to load admin challenges:', error);
-    }
   });
 
   const { data: photoData, isLoading: photosLoading } = useQuery({
@@ -350,7 +344,7 @@ function AdminPageContent() {
   };
 
   const selectAllChallenges = () => {
-    setSelectedChallenges(challenges.map(c => c.id));
+    setSelectedChallenges(challenges.map((c: QuestChallenge) => c.id));
   };
 
   const clearChallengeSelection = () => {
@@ -445,7 +439,7 @@ function AdminPageContent() {
   // Statistics
   const stats = {
     totalChallenges: challenges.length,
-    activeChallenges: challenges.filter(c => c.isActive).length,
+    activeChallenges: challenges.filter((c: QuestChallenge) => c.isActive).length,
     totalPhotos: photos.length,
     verifiedPhotos: photos.filter((p: UploadedPhoto) => p.isVerified).length,
     totalLikes: photos.reduce((sum: number, p: UploadedPhoto) => sum + (p.likes || 0), 0),
@@ -945,7 +939,7 @@ function AdminPageContent() {
                               <TableCell className="hidden lg:table-cell">
                                 {photo.questId ? (
                                   <Badge variant="outline">
-                                    {challenges.find(c => c.id === photo.questId)?.title || "Neznámá výzva"}
+                                    {challenges.find((c: QuestChallenge) => c.id === photo.questId)?.title || "Neznámá výzva"}
                                   </Badge>
                                 ) : (
                                   <Badge variant="secondary">Galerie</Badge>
@@ -1039,7 +1033,7 @@ function AdminPageContent() {
                     </TableHeader>
                     <TableBody>
                       {progress.map((prog) => {
-                        const challenge = challenges.find(c => c.id === prog.questId);
+                        const challenge = challenges.find((c: QuestChallenge) => c.id === prog.questId);
                         return (
                           <TableRow key={prog.id} data-testid={`row-progress-${prog.id}`}>
                             <TableCell>{prog.participantName}</TableCell>
@@ -1261,7 +1255,7 @@ function AdminPageContent() {
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div className="text-center p-3 bg-green-50 rounded-lg">
                       <div className="text-lg font-bold text-green-600">
-                        {challenges.filter(c => c.isActive).length}
+                        {challenges.filter((c: QuestChallenge) => c.isActive).length}
                       </div>
                       <div className="text-green-700">Aktivních výzev</div>
                     </div>
