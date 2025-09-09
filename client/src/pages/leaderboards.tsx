@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import GlassButton from "@/components/ui/glass-button";
 import Navigation from "@/components/navigation";
+import { useToast } from "@/hooks/use-toast";
 import { 
   Trophy, 
   Medal, 
@@ -16,7 +17,8 @@ import {
   Users,
   Target,
   Timer,
-  Award
+  Award,
+  XCircle
 } from "lucide-react";
 
 interface LeaderboardEntry {
@@ -84,33 +86,34 @@ const getPositionStyling = (position: number) => {
 
 export default function Leaderboards() {
   const [selectedGame, setSelectedGame] = useState<string>("all");
+  const { toast } = useToast();
 
   // Fetch photo quest leaderboard
-  const { data: photoLeaderboard = [], isLoading: photoLoading } = useQuery<LeaderboardEntry[]>({
+  const { data: photoLeaderboard = [], isLoading: photoLoading, error: photoError } = useQuery<LeaderboardEntry[]>({
     queryKey: ["/api/quest-leaderboard"],
     staleTime: 2 * 60 * 1000, // 2 minutes
   });
 
   // Fetch mini-games
-  const { data: miniGames = [], isLoading: gamesLoading } = useQuery<MiniGame[]>({
+  const { data: miniGames = [], isLoading: gamesLoading, error: gamesError } = useQuery<MiniGame[]>({
     queryKey: ["/api/mini-games"],
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
   // Fetch quest challenges
-  const { data: challenges = [], isLoading: challengesLoading } = useQuery<QuestChallenge[]>({
+  const { data: challenges = [], isLoading: challengesLoading, error: challengesError } = useQuery<QuestChallenge[]>({
     queryKey: ["/api/quest-challenges"],
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
   // Fetch quest progress data
-  const { data: questProgress = [], isLoading: progressLoading } = useQuery<QuestProgressData[]>({
+  const { data: questProgress = [], isLoading: progressLoading, error: progressError } = useQuery<QuestProgressData[]>({
     queryKey: ["/api/quest-progress"],
     staleTime: 2 * 60 * 1000, // 2 minutes
   });
 
   // Fetch mini-game scores for selected game
-  const { data: miniGameScores = [], isLoading: scoresLoading } = useQuery<MiniGameScore[]>({
+  const { data: miniGameScores = [], isLoading: scoresLoading, error: scoresError } = useQuery<MiniGameScore[]>({
     queryKey: [`/api/mini-games/${selectedGame}/scores`],
     enabled: selectedGame !== "all" && selectedGame !== "",
     staleTime: 2 * 60 * 1000, // 2 minutes
@@ -139,6 +142,30 @@ export default function Leaderboards() {
 
     return Object.values(playerStats).sort((a, b) => b.totalScore - a.totalScore);
   };
+
+  // Show error state if any query fails
+  if (photoError || gamesError || challengesError || progressError || scoresError) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-sage p-4 md:p-8">
+        <Navigation />
+        <div className="max-w-6xl mx-auto pt-20">
+          <div className="text-center py-12">
+            <div className="text-red-500 mb-4">
+              <XCircle size={48} className="mx-auto" />
+            </div>
+            <h2 className="text-2xl font-bold text-charcoal mb-4">Chyba při načítání žebříčků</h2>
+            <p className="text-charcoal/70 mb-6">Nepodařilo se načíst data. Zkuste to prosím znovu.</p>
+            <GlassButton 
+              onClick={() => window.location.reload()} 
+              variant="primary"
+            >
+              Zkusit znovu
+            </GlassButton>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (photoLoading || gamesLoading || challengesLoading || progressLoading) {
     return (

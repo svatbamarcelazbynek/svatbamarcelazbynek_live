@@ -19,6 +19,7 @@ import { WordMatchGame } from "@/components/mini-games/word-match-game";
 import { CoupleFactsGame } from "@/components/mini-games/couple-facts-game";
 import { ReactionSpeedGame } from "@/components/mini-games/reaction-speed-game";
 import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface MiniGame {
   id: string;
@@ -53,6 +54,7 @@ export default function MiniGamePlay() {
   const [, params] = useRoute("/mini-games/:gameId");
   const gameId = params?.gameId;
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const [gameState, setGameState] = useState<"playing" | "finished" | "loading">("loading");
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
@@ -102,6 +104,11 @@ export default function MiniGamePlay() {
       await saveScoreMutation.mutateAsync(result);
     } catch (error) {
       console.error("Failed to save score:", error);
+      toast({
+        title: "Chyba při ukládání",
+        description: "Nepodařilo se uložit výsledek hry. Zkuste to prosím znovu.",
+        variant: "destructive"
+      });
     }
   };
 
