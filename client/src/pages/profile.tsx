@@ -52,6 +52,27 @@ export default function Profile() {
   // Fetch user level with optimized caching
   const { data: userLevel, isLoading: levelLoading, error: levelError } = useQuery<UserLevel>({
     queryKey: ["/api/user/level"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/user/level", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
@@ -62,6 +83,27 @@ export default function Profile() {
   // Fetch user achievements with optimized caching
   const { data: userAchievements = [], isLoading: achievementsLoading, error: achievementsError } = useQuery<UserAchievement[]>({
     queryKey: ["/api/user/achievements"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/user/achievements", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
@@ -72,6 +114,27 @@ export default function Profile() {
   // Fetch all achievements in parallel - remove dependency
   const { data: allAchievements = [], isLoading: allAchievementsLoading } = useQuery<Achievement[]>({
     queryKey: ["/api/achievements"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/achievements", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
     staleTime: 30 * 60 * 1000, // 30 minutes - static data
     gcTime: 60 * 60 * 1000, // 1 hour
     retry: 1,
@@ -82,6 +145,27 @@ export default function Profile() {
   // Fetch user streaks with optimized caching
   const { data: userStreaks, isLoading: streaksLoading, error: streaksError } = useQuery<UserStreaks>({
     queryKey: ["/api/user/streaks"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/user/streaks", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
