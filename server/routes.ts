@@ -518,7 +518,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Odeslat notifikaci o novém lajku
       if (global.io && result.action === 'liked') {
-        const photo = await storage.getUploadedPhotoById(photoId);
+        const photo = await storage.getUploadedPhoto(photoId);
         if (photo) {
           global.io.emit('photo-liked', {
             photoId: photoId,
@@ -598,7 +598,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Odeslat notifikaci o novém komentáři
       if (global.io) {
-        const photo = await storage.getUploadedPhotoById(photoId);
+        const photo = await storage.getUploadedPhoto(photoId);
         if (photo) {
           global.io.emit('comment-added', {
             photoId: photoId,
