@@ -987,6 +987,7 @@ export default function PhotoGallery() {
           }
         }}>
           <DialogContent
+            hideClose={true}
             className={`${
               isFullscreen
                 ? 'max-w-full w-screen max-h-screen h-screen p-0 m-0 rounded-none'
