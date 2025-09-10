@@ -33,7 +33,7 @@ export default function Home() {
                 <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-romantic to-love rounded-full flex items-center justify-center mx-auto mb-4 sm:mb-6 shadow-lg">
                   <Camera className="text-white" size={20} sm:size={24} />
                 </div>
-                <h3 className="font-display text-xl sm:text-2xl font-bold text-charcoal mb-3 sm:mb-4 text-center">Photo Quest</h3></h3>
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-charcoal mb-3 sm:mb-4 text-center">Photo Quest</h3>
                 <p className="text-charcoal/60 text-center leading-relaxed mb-6">
                   Plňte fotografické úkoly a pomozte nám zachytit naši svatbu z různých úhlů
                 </p>
