@@ -304,7 +304,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const progress = await storage.getQuestProgressByParticipant(userEmail);
-      res.json(progress);
+      
+      // Ensure progress data includes challenge completion stats
+      const enrichedProgress = await Promise.all(progress.map(async (p) => {
+        try {
+          const challenge = await storage.getQuestChallenge(p.questId);
+          return {
+            ...p,
+            challengeTitle: challenge?.title,
+            challengePoints: challenge?.points || 0
+          };
+        } catch (error) {
+          return p;
+        }
+      }));
+      
+      res.json(enrichedProgress);
     } catch (error) {
       console.error("Failed to get user quest progress:", error);
       res.status(500).json({ message: "Chyba při načítání pokroku" });
@@ -313,29 +328,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/user/level", authenticateUser, async (req: AuthRequest, res) => {
     try {
-      const userId = req.user?.id || req.user?.email;
-      if (!userId) {
-        return res.status(400).json({ message: "User ID required" });
+      const userEmail = req.user?.email;
+      if (!userEmail) {
+        return res.status(400).json({ message: "User email required" });
       }
 
-      const level = await storage.getUserLevel(userId);
-      if (level) {
-        res.json(level);
-      } else {
-        // Return default level for new users
-        const defaultLevel = {
-          id: `level_${userId}`,
-          userId: userId,
-          level: 1,
-          experience: 0,
-          totalPoints: 0,
-          experienceToNext: 100,
-          title: "Svatební nováček",
+      let level = await storage.getUserLevel(userEmail);
+      
+      if (!level) {
+        // Initialize level for existing user based on their quest progress
+        const userProgress = await storage.getQuestProgressByParticipant(userEmail);
+        const completedQuests = userProgress.filter(p => p.isCompleted);
+        const totalExperience = completedQuests.length * 25; // Base experience per quest
+        
+        const { levelSystem } = await import("./level-system");
+        level = {
+          id: `level_${userEmail}_${Date.now()}`,
+          userId: userEmail,
+          level: Math.max(1, Math.floor(totalExperience / 100) + 1),
+          experience: totalExperience,
+          title: totalExperience > 100 ? "Aktivní fotograf" : "Svatební nováček",
           createdAt: new Date(),
           lastUpdated: new Date()
         };
-        res.json(defaultLevel);
+        
+        await storage.saveUserLevel(level);
       }
+      
+      // Calculate experience to next level
+      const { levelSystem } = await import("./level-system");
+      const experienceToNext = levelSystem.getExperienceForNextLevel(level.experience);
+      
+      res.json({
+        ...level,
+        experienceToNext
+      });
     } catch (error) {
       console.error("Failed to get user level:", error);
       res.status(500).json({ message: "Chyba při načítání levelu" });
@@ -344,12 +371,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/user/achievements", authenticateUser, async (req: AuthRequest, res) => {
     try {
-      const userId = req.user?.id || req.user?.email;
-      if (!userId) {
-        return res.status(400).json({ message: "User ID required" });
+      const userEmail = req.user?.email;
+      if (!userEmail) {
+        return res.status(400).json({ message: "User email required" });
       }
 
-      const achievements = await storage.getUserAchievements(userId);
+      // Check for new achievements based on current progress
+      const { achievementSystem } = await import("./achievement-system");
+      await achievementSystem.checkUserAchievements(userEmail);
+      
+      const achievements = await storage.getUserAchievements(userEmail);
       res.json(achievements || []);
     } catch (error) {
       console.error("Failed to get user achievements:", error);
@@ -359,24 +390,100 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/user/streaks", authenticateUser, async (req: AuthRequest, res) => {
     try {
-      const userId = req.user?.id || req.user?.email;
-      if (!userId) {
-        return res.status(400).json({ message: "User ID required" });
+      const userEmail = req.user?.email;
+      if (!userEmail) {
+        return res.status(400).json({ message: "User email required" });
       }
 
       // Get different types of streaks
-      const photoStreak = await storage.getUserStreak(userId, 'photo_upload');
-      const questStreak = await storage.getUserStreak(userId, 'quest_completion');
+      const photoStreak = await storage.getUserStreak(userEmail, 'photo');
+      const questStreak = await storage.getUserStreak(userEmail, 'challenge');
 
       const streaks = {
-        photoUpload: photoStreak || { count: 0, lastActivity: null, type: 'photo_upload' },
-        questCompletion: questStreak || { count: 0, lastActivity: null, type: 'quest_completion' }
+        photoUpload: photoStreak || { currentStreak: 0, longestStreak: 0, lastActivityDate: null, streakType: 'photo' },
+        questCompletion: questStreak || { currentStreak: 0, longestStreak: 0, lastActivityDate: null, streakType: 'challenge' }
       };
 
       res.json(streaks);
     } catch (error) {
       console.error("Failed to get user streaks:", error);
       res.status(500).json({ message: "Chyba při načítání streaks" });
+    }
+  });
+
+  // Sync user progress endpoint - to manually trigger recalculation
+  app.post("/api/user/sync-progress", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      const userEmail = req.user?.email;
+      if (!userEmail) {
+        return res.status(400).json({ message: "User email required" });
+      }
+
+      // Recalculate achievements based on current quest progress
+      const { achievementSystem } = await import("./achievement-system");
+      const newAchievements = await achievementSystem.checkUserAchievements(userEmail);
+
+      // Update level based on quest completions and award missing points
+      const userProgress = await storage.getQuestProgressByParticipant(userEmail);
+      const completedQuests = userProgress.filter(p => p.isCompleted);
+      let totalPointsAwarded = 0;
+      
+      if (completedQuests.length > 0) {
+        const { levelSystem } = await import("./level-system");
+        
+        // Check existing behavior logs to see which quests already have points awarded
+        const existingLogs = await storage.getUserBehaviorLogs({ 
+          userEmail, 
+          actionType: 'quest_complete',
+          limit: 1000 
+        });
+        const loggedQuestIds = new Set(
+          existingLogs
+            .map(log => {
+              try {
+                // Try to extract quest ID from log details
+                const match = log.details?.match(/výzvu: (.+?)(?:\s|$)/);
+                return match ? match[1] : null;
+              } catch {
+                return null;
+              }
+            })
+            .filter(Boolean)
+        );
+        
+        // Award points for completed quests that haven't been logged yet
+        for (const quest of completedQuests) {
+          try {
+            const challenge = await storage.getQuestChallenge(quest.questId);
+            if (challenge && !loggedQuestIds.has(challenge.title)) {
+              // Award the points for this completed quest
+              await levelSystem.addExperience(userEmail, challenge.points, `dokončení výzvy "${challenge.title}" (oprava)`);
+              
+              await storage.logUserBehavior({
+                userEmail,
+                actionType: 'quest_complete',
+                details: `Dokončil výzvu: ${challenge.title} (oprava bodů)`,
+                pointsEarned: challenge.points
+              });
+              
+              totalPointsAwarded += challenge.points;
+              console.log(`🔧 Awarded ${challenge.points} missing points for "${challenge.title}"`);
+            }
+          } catch (error) {
+            console.error('Error awarding missing quest points:', error);
+          }
+        }
+      }
+
+      res.json({ 
+        message: "Pokrok byl úspěšně synchronizován", 
+        newAchievements: newAchievements.length,
+        completedQuests: completedQuests.length,
+        pointsAwarded: totalPointsAwarded
+      });
+    } catch (error) {
+      console.error("Failed to sync user progress:", error);
+      res.status(500).json({ message: "Chyba při synchronizaci pokroku" });
     }
   });
 
@@ -767,15 +874,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 
                 // Award bonus experience and check for quest completion
                 if (isCompleted) {
+                  // Add points to user's total score
                   await levelSystem.addExperience(req.user.email, challenge.points, `dokončení výzvy "${challenge.title}"`);
                   
-                  // Log quest completion for achievements
+                  // Also log the points in behavior logs for tracking
                   await storage.logUserBehavior({
                     userEmail: req.user.email,
                     actionType: 'quest_complete',
                     details: `Dokončil výzvu: ${challenge.title}`,
                     pointsEarned: challenge.points
                   });
+                  
+                  // Add points to user behavior tracking
+                  await storage.addUserPoints(req.user.email, challenge.points);
                   
                   console.log(`🎉 Challenge completed! ${req.user.email} earned ${challenge.points} points for "${challenge.title}"`);
                 }

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
@@ -41,17 +41,45 @@ interface Achievement {
   icon: string;
   rarity: string;
   points: number;
+  type?: string; // Added type for getRarityColor
 }
 
 interface UserStreaks {
-  photoUpload: { count: number; lastActivity: string | null };
-  questCompletion: { count: number; lastActivity: string | null };
+  photoUpload: { currentStreak: number; longestStreak: number; lastActivityDate?: string | null };
+  questCompletion: { currentStreak: number; longestStreak: number; lastActivityDate?: string | null };
+  login?: { currentStreak: number; longestStreak: number; lastActivityDate?: string | null }; // Added login streak
+  challenge?: { currentStreak: number; longestStreak: number; lastActivityDate?: string | null }; // Added challenge streak
 }
 
 export default function Profile() {
+  const queryClient = useQueryClient();
+  const [selectedTab, setSelectedTab] = useState<'achievements' | 'streaks' | 'stats'>('achievements');
+  const [syncLoading, setSyncLoading] = useState(false);
+
   // Fetch user level with optimized caching
   const { data: userLevel, isLoading: levelLoading, error: levelError } = useQuery<UserLevel>({
     queryKey: ["/api/user/level"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/user/level", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
@@ -62,6 +90,27 @@ export default function Profile() {
   // Fetch user achievements with optimized caching
   const { data: userAchievements = [], isLoading: achievementsLoading, error: achievementsError } = useQuery<UserAchievement[]>({
     queryKey: ["/api/user/achievements"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/user/achievements", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
@@ -72,6 +121,27 @@ export default function Profile() {
   // Fetch all achievements in parallel - remove dependency
   const { data: allAchievements = [], isLoading: allAchievementsLoading } = useQuery<Achievement[]>({
     queryKey: ["/api/achievements"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/achievements", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
     staleTime: 30 * 60 * 1000, // 30 minutes - static data
     gcTime: 60 * 60 * 1000, // 1 hour
     retry: 1,
@@ -82,6 +152,27 @@ export default function Profile() {
   // Fetch user streaks with optimized caching
   const { data: userStreaks, isLoading: streaksLoading, error: streaksError } = useQuery<UserStreaks>({
     queryKey: ["/api/user/streaks"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/user/streaks", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 15 * 60 * 1000, // 15 minutes
     retry: 2,
@@ -89,10 +180,50 @@ export default function Profile() {
     enabled: true,
   });
 
+  // Mutation for syncing progress
+  const syncProgressMutation = useMutation({
+    mutationFn: async () => {
+      setSyncLoading(true);
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/user/sync-progress", {
+        method: "POST",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/level"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/achievements"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user/streaks"] });
+      setSyncLoading(false);
+    },
+    onError: (error) => {
+      console.error("Failed to sync progress:", error);
+      setSyncLoading(false);
+    },
+  });
+
+  const syncProgress = () => {
+    syncProgressMutation.mutate();
+  };
+
+
   // Memoized calculations to avoid re-computation
   const { experienceProgress, unlockedAchievements, lockedAchievements } = useMemo(() => {
     const progress = userLevel?.experienceToNext && userLevel?.experience
-      ? ((userLevel.experience % 1000) / 1000) * 100 
+      ? (userLevel.experience / userLevel.experienceToNext) * 100
       : 0;
 
     const unlockedIds = Array.isArray(userAchievements) 
@@ -213,7 +344,7 @@ export default function Profile() {
                 <div className="text-xs text-charcoal/60">achievementů</div>
               </div>
               <div className="bg-gold/10 rounded-lg p-4">
-                <div className="font-bold text-2xl text-gold">{userStreaks?.photo?.currentStreak || 0}</div>
+                <div className="font-bold text-2xl text-gold">{userStreaks?.photoUpload?.currentStreak || 0}</div>
                 <div className="text-xs text-charcoal/60">denní série</div>
               </div>
             </div>
@@ -326,11 +457,11 @@ export default function Profile() {
                 <CardContent>
                   <div className="text-center space-y-4">
                     <div className="text-4xl font-bold text-blue-600">
-                      {userStreaks?.photo?.currentStreak || 0}
+                      {userStreaks?.photoUpload?.currentStreak || 0}
                     </div>
                     <p className="text-sm text-charcoal/60">dnů v řadě</p>
                     <div className="text-xs text-charcoal/50">
-                      Nejdelší: {userStreaks?.photo?.longestStreak || 0} dnů
+                      Nejdelší: {userStreaks?.photoUpload?.longestStreak || 0} dnů
                     </div>
                   </div>
                 </CardContent>
@@ -366,11 +497,11 @@ export default function Profile() {
                 <CardContent>
                   <div className="text-center space-y-4">
                     <div className="text-4xl font-bold text-purple-600">
-                      {userStreaks?.challenge?.currentStreak || 0}
+                      {userStreaks?.questCompletion?.currentStreak || 0}
                     </div>
                     <p className="text-sm text-charcoal/60">dnů v řadě</p>
                     <div className="text-xs text-charcoal/50">
-                      Nejdelší: {userStreaks?.challenge?.longestStreak || 0} dnů
+                      Nejdelší: {userStreaks?.questCompletion?.longestStreak || 0} dnů
                     </div>
                   </div>
                 </CardContent>
@@ -416,17 +547,17 @@ export default function Profile() {
                 <CardContent className="space-y-4">
                   <div className="flex justify-between">
                     <span className="text-charcoal/70">Nejdelší foto série</span>
-                    <span className="font-bold">{userStreaks?.photo?.longestStreak || 0} dnů</span>
+                    <span className="font-bold">{userStreaks?.photoUpload?.longestStreak || 0} dnů</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-charcoal/70">Aktuální série</span>
-                    <span className="font-bold">{userStreaks?.photo?.currentStreak || 0} dnů</span>
+                    <span className="font-bold">{userStreaks?.photoUpload?.currentStreak || 0} dnů</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-charcoal/70">Poslednia aktivita</span>
                     <span className="font-bold text-sm">
-                      {userStreaks?.photo?.lastActivityDate 
-                        ? new Date(userStreaks.photo.lastActivityDate).toLocaleDateString('cs-CZ')
+                      {userStreaks?.photoUpload?.lastActivityDate 
+                        ? new Date(userStreaks.photoUpload.lastActivityDate).toLocaleDateString('cs-CZ')
                         : 'Nikdy'
                       }
                     </span>

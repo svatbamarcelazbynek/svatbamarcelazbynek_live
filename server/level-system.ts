@@ -1,4 +1,3 @@
-
 import { storage } from "./storage";
 
 interface UserLevel {
@@ -31,66 +30,53 @@ const LEVEL_REQUIREMENTS: LevelRequirement[] = [
 ];
 
 export class LevelSystem {
-  
-  async addExperience(userId: string, experience: number, source: string): Promise<{
-    leveledUp: boolean;
-    oldLevel: number;
-    newLevel: number;
-    newTitle?: string;
-  }> {
+
+  async addExperience(userId: string, points: number, reason: string): Promise<void> {
     try {
-      const userLevel = await this.getUserLevel(userId);
-      const oldLevel = userLevel.level;
-      const newExperience = userLevel.experience + experience;
-      
-      const newLevelData = this.calculateLevel(newExperience);
-      const leveledUp = newLevelData.level > oldLevel;
-      
-      await storage.updateUserLevel({
-        userId,
-        level: newLevelData.level,
+      const currentLevel = await this.getUserLevel(userId);
+      const newExperience = currentLevel.experience + points;
+      const newLevel = this.calculateLevel(newExperience);
+
+      // Check if user leveled up
+      const leveledUp = newLevel > currentLevel.level;
+
+      // Update user level
+      await storage.saveUserLevel({
+        ...currentLevel,
         experience: newExperience,
-        title: newLevelData.title
+        level: newLevel,
+        lastUpdated: new Date()
       });
-      
-      // Log experience gain
+
+      // Log the experience gain
       await storage.logUserBehavior({
         userEmail: userId,
         actionType: 'experience_gained',
-        details: `+${experience} XP z ${source}`,
-        pointsEarned: experience
+        details: `Získal ${points} XP za ${reason}`,
+        pointsEarned: points
       });
-      
+
+      // Log level up if it happened
       if (leveledUp) {
-        console.log(`🆙 ${userId} leveloval na úroveň ${newLevelData.level}: ${newLevelData.title}`);
-        
-        // Award level-up bonus
-        await storage.addUserPoints(userId, newLevelData.level * 20);
-        
         await storage.logUserBehavior({
           userEmail: userId,
           actionType: 'level_up',
-          details: `Dosáhl úrovně ${newLevelData.level}: ${newLevelData.title}`,
-          pointsEarned: newLevelData.level * 20
+          details: `Postoupil na level ${newLevel}!`,
+          pointsEarned: 0
         });
+        console.log(`🎉 ${userId} leveled up to level ${newLevel}!`);
       }
-      
-      return {
-        leveledUp,
-        oldLevel,
-        newLevel: newLevelData.level,
-        newTitle: leveledUp ? newLevelData.title : undefined
-      };
+
+      console.log(`📈 ${userId} gained ${points} XP for ${reason}. New total: ${newExperience} XP (Level ${newLevel})`);
     } catch (error) {
       console.error('Error adding experience:', error);
-      throw error;
     }
   }
-  
+
   async getUserLevel(userId: string): Promise<UserLevel> {
     try {
       let userLevel = await storage.getUserLevel(userId);
-      
+
       if (!userLevel) {
         // Create initial level for new user
         userLevel = {
@@ -102,14 +88,14 @@ export class LevelSystem {
         };
         await storage.saveUserLevel(userLevel);
       }
-      
+
       return userLevel;
     } catch (error) {
       console.error('Error getting user level:', error);
       return { id: `level_${userId}_${Date.now()}`, userId, level: 1, experience: 0, title: "Svatební nováček" };
     }
   }
-  
+
   private calculateLevel(experience: number): { level: number; title: string; badge: string } {
     for (let i = LEVEL_REQUIREMENTS.length - 1; i >= 0; i--) {
       if (experience >= LEVEL_REQUIREMENTS[i].experienceRequired) {
@@ -122,18 +108,18 @@ export class LevelSystem {
     }
     return { level: 1, title: "Svatební nováček", badge: "🌟" };
   }
-  
+
   getLevelRequirements(): LevelRequirement[] {
     return LEVEL_REQUIREMENTS;
   }
-  
+
   getExperienceForNextLevel(currentExperience: number): number {
     const currentLevel = this.calculateLevel(currentExperience);
     const nextLevelReq = LEVEL_REQUIREMENTS.find(req => req.level > currentLevel.level);
-    
+
     return nextLevelReq ? nextLevelReq.experienceRequired - currentExperience : 0;
   }
-  
+
   async getLevelLeaderboard(): Promise<UserLevel[]> {
     try {
       return await storage.getLevelLeaderboard();
