@@ -15,7 +15,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import AuthForm from "@/components/auth-form";
-import Link from "next/link";
+import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 
 interface NavigationProps {}
