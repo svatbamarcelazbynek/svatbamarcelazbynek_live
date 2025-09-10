@@ -5,7 +5,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/auth-context";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-import { Trophy, Star, Mail, Lock, User, Loader2, Menu, LogOut, Calendar, MapPin, Clock, Utensils, Music, Sparkles, Home, Camera, Image, Heart, GamepadIcon } from "lucide-react";
+import { Trophy, Star, Mail, Lock, User, Loader2, Menu, LogOut, Calendar, MapPin, Clock, Utensils, Music, Sparkles } from "lucide-react";
 import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
@@ -15,8 +15,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import AuthForm from "@/components/auth-form";
-import { Link } from "wouter";
-import { cn } from "@/lib/utils";
 
 interface NavigationProps {}
 
@@ -46,7 +44,7 @@ export default function Navigation({}: NavigationProps = {}) {
   useEffect(() => {
     if (location === '/details') {
       let ticking = false;
-
+      
       const handleScroll = () => {
         if (!ticking) {
           requestAnimationFrame(() => {
@@ -104,12 +102,12 @@ export default function Navigation({}: NavigationProps = {}) {
 
   // Navigation items - simplified
   const navigationItems = [
-    { href: '/', label: 'Domů', icon: Home },
-    { href: '/photo-quest', label: 'Foto výzvy', icon: Camera },
-    { href: '/gallery', label: 'Galerie', icon: Image },
-    { href: '/details', label: 'Detaily', icon: Heart },
-    { href: '/profile', label: 'Profil', icon: Trophy },
-    ...(user?.isAdmin ? [{ href: '/admin', label: 'Admin', icon: Sparkles }] : [])
+    { href: '/', label: 'Domů', icon: '🏠', exact: true },
+    { href: '/photo-quest', label: 'Foto výzvy', icon: '📸', exact: true },
+    { href: '/gallery', label: 'Galerie', icon: '🖼️', exact: true },
+    { href: '/details', label: 'Detaily', icon: '💒', exact: true },
+    { href: '/profile', label: 'Profil', icon: '⭐', exact: true },
+    ...(user?.isAdmin ? [{ href: '/admin', label: 'Admin', icon: '⚙️', exact: true }] : [])
   ];
 
   // Login form state
@@ -186,7 +184,7 @@ export default function Navigation({}: NavigationProps = {}) {
             }
             previousScrollY = scrollY;
           }
-
+          
           ticking = false;
         });
         ticking = true;
@@ -288,134 +286,149 @@ export default function Navigation({}: NavigationProps = {}) {
       >
         <div className="bg-white/95 backdrop-blur-xl shadow-lg border-b border-gray-200">
           {/* Main Navigation Bar */}
-          <div className="container mx-auto px-2 sm:px-4">
-            <div className="flex items-center justify-between h-14 sm:h-16">
-              {/* Mobile Menu and Title */}
-              <div className="flex items-center space-x-4">
-                {/* Mobile Menu Button */}
-                <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-                  <SheetTrigger asChild className="md:hidden">
-                    <Button variant="ghost" size="sm" className="min-h-[48px] min-w-[48px] p-3">
-                      <Menu className="h-6 w-6" />
-                      <span className="sr-only">Otevřít menu</span>
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="w-80 sm:w-96">
-                    <SheetHeader>
-                      <SheetTitle className="text-left text-lg">Menu</SheetTitle>
-                    </SheetHeader>
-                    <div className="mt-8 space-y-2">
-                      {navigationItems.map((item) => (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          onClick={() => setIsMenuOpen(false)}
-                          className={cn(
-                            "flex items-center space-x-4 px-4 py-4 rounded-xl transition-colors min-h-[56px]",
-                            location === item.href ? "text-romantic text-white" : "text-charcoal hover:bg-romantic/10 hover:text-romantic"
-                          )}
-                          data-testid={`mobile-nav-${item.href.replace('/', '') || 'home'}`}
-                        >
-                          <item.icon className="h-6 w-6" />
-                          <span className="font-medium text-base">{item.label}</span>
-                        </Link>
-                      ))}
-                    </div>
+          <div className="flex items-center justify-between px-6 py-4">
+            {/* Mobile Menu and Title */}
+            <div className="flex items-center space-x-4">
+              {/* Mobile Menu Button */}
+              <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="lg:hidden p-2"
+                    data-testid="nav-mobile-trigger"
+                  >
+                    <Menu className="h-6 w-6" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-80 bg-white/95 backdrop-blur-md">
+                  <SheetHeader>
+                    <SheetTitle className="text-charcoal flex items-center gap-2">
+                      <Sparkles className="text-blush" size={20} />
+                      Svatební menu
+                    </SheetTitle>
+                  </SheetHeader>
 
-                    <div className="mt-8 pt-6 border-t border-gray-200">
-                      {user ? (
-                        <>
-                          <div className="flex items-center space-x-3 mb-4">
-                            <UserAvatar className="h-12 w-12" />
-                            <div>
-                              <div className="font-medium text-charcoal">
-                                {user.firstName} {user.lastName}
-                              </div>
-                              <div className="text-sm text-charcoal/60">{user.email}</div>
+                  <div className="mt-6 space-y-2">
+                    {navigationItems.map(({ href, label, icon, exact }) => {
+                      const isActive = exact ? location === href : location.startsWith(href);
+                      return (
+                        <a
+                          key={href}
+                          href={href}
+                          onClick={() => setIsMenuOpen(false)}
+                          className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-all ${
+                            isActive
+                              ? 'bg-romantic text-white'
+                              : 'text-charcoal hover:bg-romantic/10'
+                          }`}
+                          data-testid={`mobile-nav-${href.replace('/', '') || 'home'}`}
+                        >
+                          <span className="text-lg">{icon}</span>
+                          <span className="font-medium">{label}</span>
+                        </a>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-8 pt-6 border-t border-gray-200">
+                    {user ? (
+                      <>
+                        <div className="flex items-center space-x-3 mb-4">
+                          <div>
+                            <div className="font-medium text-charcoal">
+                              {user.firstName} {user.lastName}
                             </div>
+                            <div className="text-sm text-charcoal/60">{user.email}</div>
                           </div>
-                          <Button
-                            onClick={handleLogout}
-                            variant="outline"
-                            className="w-full"
-                            data-testid="mobile-nav-logout"
-                          >
-                            <LogOut className="h-4 w-4 mr-2" />
-                            Odhlásit se
-                          </Button>
-                        </>
-                      ) : (
+                        </div>
                         <Button
-                          onClick={() => {
-                            setIsMenuOpen(false);
-                            setShowLoginDropdown(true);
-                          }}
+                          onClick={handleLogout}
                           variant="outline"
                           className="w-full"
-                          data-testid="mobile-nav-login"
+                          data-testid="mobile-nav-logout"
                         >
-                          <Lock className="h-4 w-4 mr-2" />
-                          Přihlásit se
+                          <LogOut className="h-4 w-4 mr-2" />
+                          Odhlásit se
                         </Button>
-                      )}
-                    </div>
-                  </SheetContent>
-                </Sheet>
-
-                <div className="font-script text-2xl text-romantic font-bold tracking-wide">
-                  Marcela ❤️ Zbyněk
-                </div>
-              </div>
-
-              {/* Desktop Navigation */}
-              <div className="hidden md:flex space-x-4 lg:space-x-8">
-                {navigationItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                      "flex items-center space-x-2 px-2 lg:px-3 py-2 rounded-lg transition-all duration-200 hover:bg-romantic/10 min-h-[44px]",
-                      location === item.href ? "text-romantic bg-romantic/10 font-semibold" : "text-charcoal hover:text-romantic"
+                      </>
+                    ) : (
+                      <Button
+                        onClick={() => {
+                          setIsMenuOpen(false);
+                          setShowLoginDropdown(true);
+                        }}
+                        variant="outline"
+                        className="w-full"
+                        data-testid="mobile-nav-login"
+                      >
+                        <Lock className="h-4 w-4 mr-2" />
+                        Přihlásit se
+                      </Button>
                     )}
-                    data-testid={`nav-${item.href.replace('/', '') || 'home'}`}
-                  >
-                    <item.icon size={18} />
-                    <span className="font-medium text-sm lg:text-base">{item.label}</span>
-                  </Link>
-                ))}
-              </div>
-
-              {/* User Section with Useful Features */}
-              <div className="flex items-center space-x-3">
-                {user ? (
-                  <div className="flex items-center space-x-3">
-                    <UserAvatar className="h-9 w-9" />
-                    <div className="hidden md:block">
-                      <div className="text-sm font-medium text-charcoal">
-                        {user.firstName} {user.lastName}
-                      </div>
-                    </div>
-                    <motion.button
-                      onClick={handleLogout}
-                      className="p-2 rounded-full hover:bg-red-100 transition-colors"
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
-                      data-testid="nav-logout-btn"
-                    >
-                      <LogOut className="h-5 w-5 text-red-500" />
-                    </motion.button>
                   </div>
-                ) : (
-                  <Button
-                    onClick={() => setShowLoginDropdown(true)} // Use dialog state
-                    variant="outline"
-                    size="sm"
-                    data-testid="nav-login-btn"
-                  >
-                    Přihlásit se
-                  </Button>
-                )}
+                </SheetContent>
+              </Sheet>
+
+              <div className="font-script text-2xl text-romantic font-bold tracking-wide">
+                Marcela ❤️ Zbyněk
               </div>
+            </div>
+
+            {/* Desktop Navigation */}
+            <div className="hidden lg:flex items-center space-x-1">
+              {navigationItems.map(({ href, label, icon, exact }) => {
+                const isActive = exact ? location === href : location.startsWith(href);
+                return (
+                  <motion.a
+                    key={href}
+                    href={href}
+                    className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
+                      isActive
+                        ? 'bg-romantic text-white shadow-lg'
+                        : 'text-charcoal hover:bg-romantic/10 hover:text-romantic'
+                    }`}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    data-testid={`nav-${href.replace('/', '') || 'home'}`}
+                  >
+                    <span>{icon}</span>
+                    <span>{label}</span>
+                  </motion.a>
+                );
+              })}
+            </div>
+
+            {/* User Section with Useful Features */}
+            <div className="flex items-center space-x-3">
+              {user ? (
+                <div className="flex items-center space-x-3">
+
+                  <div className="hidden md:block">
+                    <div className="text-sm font-medium text-charcoal">
+                      {user.firstName} {user.lastName}
+                    </div>
+                  </div>
+                  <motion.button
+                    onClick={handleLogout}
+                    className="p-2 rounded-full hover:bg-red-100 transition-colors"
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    data-testid="nav-logout-btn"
+                  >
+                    <LogOut className="h-5 w-5 text-red-500" />
+                  </motion.button>
+                </div>
+              ) : (
+                <Button
+                  onClick={() => setShowLoginDropdown(true)} // Use dialog state
+                  variant="outline"
+                  size="sm"
+                  data-testid="nav-login-btn"
+                >
+                  Přihlásit se
+                </Button>
+              )}
             </div>
           </div>
         </div>
