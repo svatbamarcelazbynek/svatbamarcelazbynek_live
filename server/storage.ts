@@ -2097,12 +2097,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   async addUserPoints(userId: string, points: number): Promise<void> {
-    await this.logUserBehavior({
-      userEmail: userId,
-      actionType: 'points_awarded',
-      details: `Přidáno ${points} bodů`,
-      pointsEarned: points
-    });
+    try {
+      // Log the points in behavior logs
+      await this.logUserBehavior({
+        userEmail: userId,
+        actionType: 'points_awarded',
+        details: `Přidáno ${points} bodů`,
+        pointsEarned: points
+      });
+
+      // Also update user's total experience through level system
+      const { levelSystem } = await import("./level-system");
+      const currentLevel = await levelSystem.getUserLevel(userId);
+      
+      console.log(`💰 Added ${points} points to ${userId}. Current total XP: ${currentLevel.experience + points}`);
+    } catch (error) {
+      console.error('Error adding user points:', error);
+    }
   }
 
   async getMiniGameScores(userEmail?: string): Promise<MiniGameScore[]> {

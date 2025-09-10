@@ -423,28 +423,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { achievementSystem } = await import("./achievement-system");
       const newAchievements = await achievementSystem.checkUserAchievements(userEmail);
 
-      // Update level based on quest completions
+      // Update level based on quest completions and award missing points
       const userProgress = await storage.getQuestProgressByParticipant(userEmail);
       const completedQuests = userProgress.filter(p => p.isCompleted);
+      let totalPointsAwarded = 0;
       
       if (completedQuests.length > 0) {
         const { levelSystem } = await import("./level-system");
-        const currentLevel = await levelSystem.getUserLevel(userEmail);
         
-        // Add experience for previously completed quests if not already counted
+        // Check existing behavior logs to see which quests already have points awarded
+        const existingLogs = await storage.getUserBehaviorLogs({ 
+          userEmail, 
+          actionType: 'quest_complete',
+          limit: 1000 
+        });
+        const loggedQuestIds = new Set(
+          existingLogs
+            .map(log => {
+              try {
+                // Try to extract quest ID from log details
+                const match = log.details?.match(/výzvu: (.+?)(?:\s|$)/);
+                return match ? match[1] : null;
+              } catch {
+                return null;
+              }
+            })
+            .filter(Boolean)
+        );
+        
+        // Award points for completed quests that haven't been logged yet
         for (const quest of completedQuests) {
           try {
             const challenge = await storage.getQuestChallenge(quest.questId);
-            if (challenge) {
+            if (challenge && !loggedQuestIds.has(challenge.title)) {
+              // Award the points for this completed quest
+              await levelSystem.addExperience(userEmail, challenge.points, `dokončení výzvy "${challenge.title}" (oprava)`);
+              
               await storage.logUserBehavior({
                 userEmail,
                 actionType: 'quest_complete',
-                details: `Dokončil výzvu: ${challenge.title} (sync)`,
+                details: `Dokončil výzvu: ${challenge.title} (oprava bodů)`,
                 pointsEarned: challenge.points
               });
+              
+              totalPointsAwarded += challenge.points;
+              console.log(`🔧 Awarded ${challenge.points} missing points for "${challenge.title}"`);
             }
           } catch (error) {
-            console.error('Error logging quest completion:', error);
+            console.error('Error awarding missing quest points:', error);
           }
         }
       }
@@ -452,7 +478,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         message: "Pokrok byl úspěšně synchronizován", 
         newAchievements: newAchievements.length,
-        completedQuests: completedQuests.length 
+        completedQuests: completedQuests.length,
+        pointsAwarded: totalPointsAwarded
       });
     } catch (error) {
       console.error("Failed to sync user progress:", error);
@@ -847,15 +874,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 
                 // Award bonus experience and check for quest completion
                 if (isCompleted) {
+                  // Add points to user's total score
                   await levelSystem.addExperience(req.user.email, challenge.points, `dokončení výzvy "${challenge.title}"`);
                   
-                  // Log quest completion for achievements
+                  // Also log the points in behavior logs for tracking
                   await storage.logUserBehavior({
                     userEmail: req.user.email,
                     actionType: 'quest_complete',
                     details: `Dokončil výzvu: ${challenge.title}`,
                     pointsEarned: challenge.points
                   });
+                  
+                  // Add points to user behavior tracking
+                  await storage.addUserPoints(req.user.email, challenge.points);
                   
                   console.log(`🎉 Challenge completed! ${req.user.email} earned ${challenge.points} points for "${challenge.title}"`);
                 }
