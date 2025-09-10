@@ -16,24 +16,24 @@ export default function Home() {
         <CountdownTimer />
         
         {/* Quick Navigation Cards */}
-        <section className="py-24 bg-gradient-to-br from-cream to-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="font-display text-4xl md:text-5xl font-bold text-charcoal mb-6">
+        <section className="py-12 sm:py-16 lg:py-24 bg-gradient-to-br from-cream to-white">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="text-center mb-8 sm:mb-12 lg:mb-16">
+            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-charcoal mb-4 sm:mb-6">
               Objevte naši svatbu
             </h2>
-            <p className="text-xl text-charcoal/60 max-w-2xl mx-auto">
+            <p className="text-base sm:text-lg lg:text-xl text-charcoal/60 max-w-2xl mx-auto px-4">
               Vyberte si jednu ze sekcí a začněte prozzkumávat
             </p>
           </div>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8">
             <Link href="/photo-quest" className="group block touch-manipulation">
-              <div className="relative bg-white/20 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1 border border-white/20 hover:border-white/30">
-                <div className="w-16 h-16 bg-gradient-to-br from-romantic to-love rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-                  <Camera className="text-white" size={24} />
+              <div className="relative bg-white/20 backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1 border border-white/20 hover:border-white/30 min-h-[240px] sm:min-h-[280px]">
+                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-romantic to-love rounded-full flex items-center justify-center mx-auto mb-4 sm:mb-6 shadow-lg">
+                  <Camera className="text-white" size={20} sm:size={24} />
                 </div>
-                <h3 className="font-display text-2xl font-bold text-charcoal mb-4 text-center">Photo Quest</h3>
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-charcoal mb-3 sm:mb-4 text-center">Photo Quest</h3></h3>
                 <p className="text-charcoal/60 text-center leading-relaxed mb-6">
                   Plňte fotografické úkoly a pomozte nám zachytit naši svatbu z různých úhlů
                 </p>
