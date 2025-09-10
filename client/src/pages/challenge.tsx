@@ -35,6 +35,7 @@ export default function ChallengePage() {
   const challengeId = match ? params?.id : null;
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploadStage, setUploadStage] = useState<'idle' | 'uploading' | 'analyzing' | 'verifying' | 'complete' | 'error'>('idle');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState<string>("");
@@ -260,6 +261,10 @@ export default function ChallengePage() {
 
       // Reset for next upload
       setTimeout(() => {
+        if (previewUrl) {
+          URL.revokeObjectURL(previewUrl);
+        }
+        setPreviewUrl(null);
         setSelectedFile(null);
         setUploadStage('idle');
         setUploadProgress(0);
@@ -338,6 +343,14 @@ export default function ChallengePage() {
         return;
       }
 
+      // Clean up previous preview URL
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+
+      // Create preview URL
+      const newPreviewUrl = URL.createObjectURL(file);
+      setPreviewUrl(newPreviewUrl);
       setSelectedFile(file);
       setAnalysisResult(null);
       setUploadStage('idle');
@@ -396,6 +409,29 @@ export default function ChallengePage() {
 
     uploadPhotoMutation.mutate();
   };
+
+  const handleCancelSelection = () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setPreviewUrl(null);
+    setSelectedFile(null);
+    setAnalysisResult(null);
+    setUploadStage('idle');
+    setUploadProgress(0);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  // Cleanup preview URL on component unmount
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   if (challengesLoading) {
     return (
@@ -618,16 +654,43 @@ export default function ChallengePage() {
                   </div>
                 </div>
 
-                {/* File Preview */}
-                {selectedFile && (
+                {/* Photo Preview */}
+                {selectedFile && previewUrl && (
                   <div className="bg-gradient-to-r from-sage/10 to-emerald-50 p-4 sm:p-6 rounded-2xl border border-sage/20">
-                    <div className="flex items-center gap-3 mb-3">
-                      <span className="text-lg">📎</span>
-                      <div>
-                        <p className="font-medium text-charcoal">{selectedFile.name}</p>
-                        <p className="text-sm text-charcoal/60">
+                    <div className="flex items-center justify-between mb-4">
+                      <h4 className="font-medium text-charcoal">Náhled fotky</h4>
+                      <GlassButton
+                        variant="outline"
+                        size="sm"
+                        onClick={handleCancelSelection}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                      >
+                        Zrušit
+                      </GlassButton>
+                    </div>
+                    
+                    <div className="space-y-4">
+                      {/* Image Preview */}
+                      <div className="relative">
+                        <img
+                          src={previewUrl}
+                          alt="Náhled vybrané fotky"
+                          className="w-full h-64 object-cover rounded-lg shadow-md"
+                        />
+                        <div className="absolute top-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
                           {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
-                        </p>
+                        </div>
+                      </div>
+                      
+                      {/* File Info */}
+                      <div className="flex items-center gap-3">
+                        <span className="text-lg">📎</span>
+                        <div>
+                          <p className="font-medium text-charcoal text-sm">{selectedFile.name}</p>
+                          <p className="text-xs text-charcoal/60">
+                            {selectedFile.type} • {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
