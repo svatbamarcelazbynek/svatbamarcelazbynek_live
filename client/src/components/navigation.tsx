@@ -5,7 +5,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/auth-context";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-import { Trophy, Star, Mail, Lock, User, Loader2, Menu, LogOut, Calendar, MapPin, Clock, Utensils, Music, Sparkles } from "lucide-react";
+import { Trophy, Star, Mail, Lock, User, Loader2, Menu, LogOut, Calendar, MapPin, Clock, Utensils, Music, Sparkles, Home, Camera, Image, Heart, GamepadIcon } from "lucide-react";
 import { z } from "zod";
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
@@ -104,12 +104,12 @@ export default function Navigation({}: NavigationProps = {}) {
 
   // Navigation items - simplified
   const navigationItems = [
-    { href: '/', label: 'Domů', icon: '🏠', exact: true },
-    { href: '/photo-quest', label: 'Foto výzvy', icon: '📸', exact: true },
-    { href: '/gallery', label: 'Galerie', icon: '🖼️', exact: true },
-    { href: '/details', label: 'Detaily', icon: '💒', exact: true },
-    { href: '/profile', label: 'Profil', icon: '⭐', exact: true },
-    ...(user?.isAdmin ? [{ href: '/admin', label: 'Admin', icon: '⚙️', exact: true }] : [])
+    { href: '/', label: 'Domů', icon: Home },
+    { href: '/photo-quest', label: 'Foto výzvy', icon: Camera },
+    { href: '/gallery', label: 'Galerie', icon: Image },
+    { href: '/details', label: 'Detaily', icon: Heart },
+    { href: '/profile', label: 'Profil', icon: Trophy },
+    ...(user?.isAdmin ? [{ href: '/admin', label: 'Admin', icon: Sparkles }] : [])
   ];
 
   // Login form state
@@ -316,7 +316,7 @@ export default function Navigation({}: NavigationProps = {}) {
                           )}
                           data-testid={`mobile-nav-${item.href.replace('/', '') || 'home'}`}
                         >
-                          <span className="text-lg">{item.icon}</span>
+                          <item.icon className="h-6 w-6" />
                           <span className="font-medium text-base">{item.label}</span>
                         </Link>
                       ))}
