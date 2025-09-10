@@ -43,6 +43,7 @@ export default function ChallengePage() {
   const [uploadSpeed, setUploadSpeed] = useState<number>(0);
   const [challenges, setChallenges] = useState<QuestChallenge[]>([]);
   const [challengesLoading, setChallengesLoading] = useState(true);
+  const [abortController, setAbortController] = useState<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadButtonRef = useRef<HTMLButtonElement>(null);
   const uploadProgressRef = useRef<HTMLDivElement>(null);
@@ -101,6 +102,10 @@ export default function ChallengePage() {
 
   const uploadPhotoMutation = useMutation({
     mutationFn: async () => {
+      // Create new abort controller
+      const controller = new AbortController();
+      setAbortController(controller);
+
       // Reset states
       setUploadStage('uploading');
       setUploadProgress(0);
@@ -147,12 +152,13 @@ export default function ChallengePage() {
         headers.Authorization = `Bearer ${token}`;
       }
 
-      // Use fetch for proper upload with auth
+      // Use fetch for proper upload with auth and abort signal
       const response = await fetch('/api/photos/upload', {
         method: 'POST',
         headers,
         body: formData,
-        credentials: 'include'
+        credentials: 'include',
+        signal: controller.signal
       });
 
       // Update progress to 35% after upload completes
@@ -261,14 +267,12 @@ export default function ChallengePage() {
 
       // Reset for next upload
       setTimeout(() => {
-        if (previewUrl) {
-          URL.revokeObjectURL(previewUrl);
-        }
         setPreviewUrl(null);
         setSelectedFile(null);
         setUploadStage('idle');
         setUploadProgress(0);
         setCurrentStep("");
+        setAbortController(null);
         if (fileInputRef.current) {
           fileInputRef.current.value = '';
         }
@@ -343,12 +347,7 @@ export default function ChallengePage() {
         return;
       }
 
-      // Clean up previous preview URL
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
-
-      // Create preview URL
+      // Create preview URL (cleanup handled by useEffect)
       const newPreviewUrl = URL.createObjectURL(file);
       setPreviewUrl(newPreviewUrl);
       setSelectedFile(file);
@@ -411,9 +410,13 @@ export default function ChallengePage() {
   };
 
   const handleCancelSelection = () => {
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
+    // Abort ongoing upload if any
+    if (abortController) {
+      abortController.abort();
+      setAbortController(null);
     }
+    
+    // Reset state (URL cleanup handled by useEffect)
     setPreviewUrl(null);
     setSelectedFile(null);
     setAnalysisResult(null);
@@ -424,7 +427,7 @@ export default function ChallengePage() {
     }
   };
 
-  // Cleanup preview URL on component unmount
+  // Cleanup preview URL and abort controller on component unmount and when previewUrl changes
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -432,6 +435,15 @@ export default function ChallengePage() {
       }
     };
   }, [previewUrl]);
+
+  // Cleanup abort controller on component unmount
+  useEffect(() => {
+    return () => {
+      if (abortController) {
+        abortController.abort();
+      }
+    };
+  }, []);
 
   if (challengesLoading) {
     return (
@@ -627,6 +639,7 @@ export default function ChallengePage() {
                         onClick={handleCameraCapture}
                         disabled={uploadStage === 'uploading' || uploadStage === 'analyzing' || uploadStage === 'verifying'}
                         className="min-h-[52px] touch-manipulation text-base font-medium"
+                        data-testid="button-camera-capture"
                       >
                         <Camera size={20} />
                         <span>Vyfotit</span>
@@ -638,6 +651,7 @@ export default function ChallengePage() {
                         onClick={handleFilePickerOpen}
                         disabled={uploadStage === 'uploading' || uploadStage === 'analyzing' || uploadStage === 'verifying'}
                         className="min-h-[52px] touch-manipulation text-base font-medium"
+                        data-testid="button-file-picker"
                       >
                         <Upload size={20} />
                         <span>Vybrat</span>
@@ -650,6 +664,7 @@ export default function ChallengePage() {
                       ref={fileInputRef}
                       onChange={handleFileSelect}
                       className="hidden"
+                      data-testid="input-file-photo"
                     />
                   </div>
                 </div>
@@ -664,6 +679,7 @@ export default function ChallengePage() {
                         size="sm"
                         onClick={handleCancelSelection}
                         className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        data-testid="button-cancel-selection"
                       >
                         Zrušit
                       </GlassButton>
@@ -676,6 +692,7 @@ export default function ChallengePage() {
                           src={previewUrl}
                           alt="Náhled vybrané fotky"
                           className="w-full h-64 object-cover rounded-lg shadow-md"
+                          data-testid="img-photo-preview"
                         />
                         <div className="absolute top-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
                           {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
@@ -708,6 +725,7 @@ export default function ChallengePage() {
                       ? 'animate-pulse ring-4 ring-romantic/30 shadow-lg shadow-romantic/30'
                       : ''
                   }`}
+                  data-testid="button-upload-confirm"
                 >
                   {uploadStage === 'idle' && (
                     <>
