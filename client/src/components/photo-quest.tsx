@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useLocation } from "wouter";
 import GlassButton from "@/components/ui/glass-button";
+import ChallengeModal from "@/components/challenge-modal";
 import type { QuestChallenge } from "@shared/schema";
 
 // Helper function to get display name from email
@@ -69,7 +70,7 @@ interface UserPhoto {
 }
 
 export default function PhotoQuest() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const [challenges, setChallenges] = useState<QuestChallenge[]>([]);
   const [challengesLoading, setChallengesLoading] = useState(true);
   const [userProgress, setUserProgress] = useState<QuestProgressData[]>([]);
@@ -77,9 +78,23 @@ export default function PhotoQuest() {
   const [completedChallengePhotos, setCompletedChallengePhotos] = useState<Map<string, UserPhoto>>(new Map());
   const [photosLoading, setPhotosLoading] = useState(true);
   const [error, setError] = useState<any>(null);
+  
+  // Modal state management
+  const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Mock user state for conditional fetching - replace with actual auth context
   const user = localStorage.getItem('auth_token'); // Simplified check
+  
+  // Handle URL routing for deep links to challenges
+  useEffect(() => {
+    const challengeMatch = location.match(/^\/challenge\/(.+)$/);
+    if (challengeMatch) {
+      const challengeId = challengeMatch[1];
+      setSelectedChallengeId(challengeId);
+      setIsModalOpen(true);
+    }
+  }, [location]);
 
   // Direct fetch to bypass TanStack Query issues
   useEffect(() => {
@@ -228,8 +243,17 @@ export default function PhotoQuest() {
   // Helper function to handle quest click
   const handleQuestClick = (questId: string, isUnlocked: boolean) => {
     if (isUnlocked) {
-      setLocation(`/challenge/${questId}`);
+      setSelectedChallengeId(questId);
+      setIsModalOpen(true);
+      // Modal works as overlay without URL change
     }
+  };
+  
+  // Handle modal close
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setSelectedChallengeId(null);
+    // Modal closes as overlay without URL change
   };
 
   if (challengesLoading || progressLoading || photosLoading) {
@@ -527,6 +551,13 @@ export default function PhotoQuest() {
           </div>
         </div>
       )}
+      
+      {/* Challenge Modal */}
+      <ChallengeModal
+        challengeId={selectedChallengeId}
+        isOpen={isModalOpen}
+        onClose={handleModalClose}
+      />
     </section>
   );
 }
