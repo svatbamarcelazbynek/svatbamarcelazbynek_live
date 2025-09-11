@@ -1,4 +1,3 @@
-
 import { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -43,22 +42,22 @@ interface QuestProgressData {
 // Hook to detect mobile screens
 const useMobile = () => {
   const [isMobile, setIsMobile] = useState(false);
-  
+
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth <= 768);
     };
-    
+
     checkMobile();
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
-  
+
   return isMobile;
 };
 
 // Upload states
-type UploadStage = 'idle' | 'uploading' | 'analyzing' | 'complete' | 'error';
+type UploadStage = 'idle' | 'uploading' | 'analyzing' | 'complete' | 'error' | 'verifying';
 
 // Modal views
 type ModalView = 'info' | 'camera' | 'result';
@@ -74,10 +73,10 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+
   // View state management
   const [currentView, setCurrentView] = useState<ModalView>('info');
-  
+
   // Upload state management
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -86,24 +85,24 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   const [currentStep, setCurrentStep] = useState<string>("");
   const [analysisResult, setAnalysisResult] = useState<PhotoAnalysisResult | null>(null);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
-  
+
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
+
   // Fetch challenge details
   const { data: challenge, isLoading: challengeLoading } = useQuery<QuestChallenge>({
     queryKey: ['/api/quest-challenges', challengeId],
     enabled: !!challengeId && isOpen,
   });
-  
+
   // Fetch user progress for this challenge
   const { data: userProgress, isLoading: progressLoading } = useQuery<QuestProgressData[]>({
     queryKey: ['/api/user/quest-progress', challengeId],
     enabled: !!challengeId && isOpen && !!user,
   });
-  
+
   const isCompleted = Array.isArray(userProgress) && userProgress.some((p: QuestProgressData) => p.questId === challengeId && p.isCompleted);
   const isLocked = challenge && !(challenge as any).isUnlocked;
-  
+
   // Reset state when modal opens/closes
   useEffect(() => {
     if (isOpen) {
@@ -111,7 +110,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       resetUploadState();
     }
   }, [isOpen, challengeId]);
-  
+
   // Cleanup preview URL when modal closes or URL changes
   useEffect(() => {
     return () => {
@@ -120,7 +119,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       }
     };
   }, [previewUrl]);
-  
+
   // Cleanup abort controller on unmount
   useEffect(() => {
     return () => {
@@ -129,17 +128,17 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       }
     };
   }, [abortController]);
-  
+
   const resetUploadState = () => {
     if (abortController) {
       abortController.abort();
       setAbortController(null);
     }
-    
+
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
     }
-    
+
     setPreviewUrl(null);
     setSelectedFile(null);
     setAnalysisResult(null);
@@ -150,15 +149,15 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       fileInputRef.current.value = '';
     }
   };
-  
+
   // Handle file selection
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     // Frontend validation
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
-    
+
     if (!allowedTypes.includes(file.type)) {
       toast({
         title: "Nepodporovaný formát souboru",
@@ -170,7 +169,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       }
       return;
     }
-    
+
     // Check file size (5MB limit)
     const maxSize = 5 * 1024 * 1024; // 5MB
     if (file.size > maxSize) {
@@ -184,7 +183,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       }
       return;
     }
-    
+
     // Create preview URL and switch to camera view
     const newPreviewUrl = URL.createObjectURL(file);
     setPreviewUrl(newPreviewUrl);
@@ -194,7 +193,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     setUploadProgress(0);
     setCurrentView('camera');
   };
-  
+
   // Handle camera capture
   const handleCameraCapture = () => {
     if (fileInputRef.current) {
@@ -202,7 +201,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       fileInputRef.current.click();
     }
   };
-  
+
   // Handle file picker
   const handleFilePickerOpen = () => {
     if (fileInputRef.current) {
@@ -210,29 +209,29 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       fileInputRef.current.click();
     }
   };
-  
+
   // Upload mutation
   const uploadMutation = useMutation({
     mutationFn: async () => {
       // Create abort controller
       const controller = new AbortController();
       setAbortController(controller);
-      
+
       // Reset states
       setUploadStage('uploading');
       setUploadProgress(0);
       setCurrentStep("Připravuji nahrávání...");
-      
+
       const file = selectedFile;
       if (!file) throw new Error('No file selected');
-      
+
       // Create FormData
       const formData = new FormData();
       formData.append('photo', file);
       if (challenge?.id) {
         formData.append('questId', challenge.id);
       }
-      
+
       // Simulated progress during preparation
       setCurrentStep("Připravuji soubor...");
       await new Promise(resolve => {
@@ -246,17 +245,17 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           }
         }, 100);
       });
-      
+
       setCurrentStep("Nahrávám fotku...");
-      
+
       // Get auth token
       const token = localStorage.getItem('auth_token');
       const headers: Record<string, string> = {};
-      
+
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       }
-      
+
       // Upload with abort signal
       const response = await fetch('/api/photos/upload', {
         method: 'POST',
@@ -265,10 +264,10 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
         credentials: 'include',
         signal: controller.signal
       });
-      
+
       setUploadProgress(50);
       setCurrentStep("AI analyzuje fotku...");
-      
+
       if (!response.ok) {
         let error;
         try {
@@ -278,17 +277,17 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
         }
         throw new Error(error.message || 'Upload failed');
       }
-      
+
       // AI Analysis stage
       setUploadStage('analyzing');
-      
+
       // Simulated analysis progress (50-90%)
       await new Promise(resolve => {
         let analysisProgress = 50;
         const analysisInterval = setInterval(() => {
           analysisProgress += 3;
           setUploadProgress(Math.min(analysisProgress, 90));
-          
+
           if (analysisProgress >= 60) {
             setCurrentStep("Porovnávám s požadavky výzvy...");
           }
@@ -301,10 +300,10 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           }
         }, 150);
       });
-      
+
       setUploadProgress(100);
       setCurrentStep("Hotovo!");
-      
+
       return await response.json();
     },
     onSuccess: (result) => {
@@ -312,7 +311,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       setAnalysisResult(result);
       setCurrentStep("Úspěšně dokončeno!");
       setCurrentView('result');
-      
+
       toast({
         title: result.isVerified ? "Fotka přijata! 🎉" : "Fotka zamítnuta",
         description: result.isVerified 
@@ -320,7 +319,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           : result.explanation || 'Fotka neodpovídá zadání výzvy.',
         variant: result.isVerified ? "default" : "destructive",
       });
-      
+
       // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: ['/api/photos'] });
       queryClient.invalidateQueries({ queryKey: ['/api/user/quest-progress'] });
@@ -329,7 +328,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     onError: (error: Error) => {
       setUploadStage('error');
       console.error('Upload failed:', error);
-      
+
       toast({
         title: "Chyba při nahrávání",
         description: error.message || "Něco se pokazilo. Zkuste to znovu.",
@@ -337,7 +336,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       });
     }
   });
-  
+
   // Get challenge icon
   const getQuestIcon = (title: string) => {
     if (title?.includes('Ano') || title?.includes('polibek')) return Camera;
@@ -346,13 +345,13 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     if (title?.includes('hostů') || title?.includes('Skupin')) return Users;
     return Camera;
   };
-  
+
   // Handle close modal
   const handleClose = () => {
     resetUploadState();
     onClose();
   };
-  
+
   // Handle back navigation
   const handleBack = () => {
     if (currentView === 'camera') {
@@ -363,9 +362,9 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       resetUploadState();
     }
   };
-  
+
   if (!isOpen || !challengeId) return null;
-  
+
   // Content component that works for both Dialog and Sheet
   const ModalContent = () => (
     <div className="space-y-6">
@@ -385,7 +384,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           </h3>
         </div>
       )}
-      
+
       {/* Info View */}
       {currentView === 'info' && (
         <>
@@ -417,7 +416,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                     })()
                   )}
                 </div>
-                
+
                 <div className="flex-1">
                   <h2 className="text-2xl font-display font-bold text-charcoal mb-3">
                     {challenge.title}
@@ -425,7 +424,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                   <p className="text-charcoal/70 mb-4 text-lg">
                     {challenge.description}
                   </p>
-                  
+
                   {/* Status and points */}
                   <div className="flex items-center gap-4 text-sm">
                     <div className={`px-3 py-2 rounded-full text-sm font-medium ${
@@ -437,7 +436,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                     }`}>
                       {isCompleted ? '✅ Splněno' : isLocked ? '🔒 Uzamčeno' : '🎯 Aktivní'}
                     </div>
-                    
+
                     <div className="flex items-center gap-2 text-romantic font-semibold">
                       <Trophy size={18} />
                       <span>+{challenge.points} bodů</span>
@@ -445,7 +444,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                   </div>
                 </div>
               </div>
-              
+
               {/* Requirements card */}
               <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-6 rounded-2xl border border-blue-200">
                 <div className="flex items-center gap-2 mb-4">
@@ -485,7 +484,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                   )}
                 </div>
               </div>
-              
+
               {/* Action buttons */}
               <div className="space-y-3">
                 {!user ? (
@@ -527,7 +526,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                         <span>Vybrat z galerie</span>
                       </GlassButton>
                     </div>
-                    
+
                     {/* Technical info */}
                     <div className="bg-gray-50 p-4 rounded-xl">
                       <p className="text-sm text-gray-600 text-center">
@@ -541,7 +540,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           ) : null}
         </>
       )}
-      
+
       {/* Camera View */}
       {currentView === 'camera' && (
         <div className="space-y-6">
@@ -559,7 +558,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                   {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
                 </div>
               </div>
-              
+
               <div className="bg-white/50 backdrop-blur-sm p-4 rounded-xl">
                 <div className="flex items-center gap-3">
                   <span className="text-2xl">📎</span>
@@ -573,13 +572,13 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
               </div>
             </div>
           )}
-          
+
           {/* Upload controls */}
           <div className="space-y-4">
             {/* Upload button */}
             <GlassButton
               onClick={() => uploadMutation.mutate()}
-              disabled={!selectedFile || uploadMutation.isPending}
+              disabled={!selectedFile || uploadStage === 'uploading' || uploadStage === 'analyzing' || uploadStage === 'verifying'}
               variant="primary"
               size="lg"
               className={`w-full min-h-[60px] text-lg font-semibold transition-all duration-300 ${
@@ -614,7 +613,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                 </>
               )}
             </GlassButton>
-            
+
             {/* Change photo button */}
             <GlassButton
               onClick={() => {
@@ -624,12 +623,12 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
               variant="outline"
               size="md"
               className="w-full"
-              disabled={uploadStage === 'uploading' || uploadStage === 'analyzing'}
+              disabled={uploadStage === 'uploading' || uploadStage === 'analyzing' || uploadStage === 'verifying'}
             >
               <Camera size={16} />
               <span>Vybrat jinou fotku</span>
             </GlassButton>
-            
+
             {/* Upload progress */}
             {(uploadStage === 'uploading' || uploadStage === 'analyzing') && (
               <div className="space-y-3 bg-white/50 backdrop-blur-sm p-4 rounded-xl">
@@ -643,7 +642,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           </div>
         </div>
       )}
-      
+
       {/* Result View */}
       {currentView === 'result' && analysisResult && (
         <div className="space-y-6">
@@ -696,7 +695,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
               </div>
             </div>
           )}
-          
+
           {/* Action buttons */}
           <div className="space-y-3">
             {!analysisResult.isVerified && (
@@ -713,7 +712,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
                 <span>Zkusit znovu</span>
               </GlassButton>
             )}
-            
+
             <GlassButton
               onClick={handleClose}
               variant="outline"
@@ -725,7 +724,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           </div>
         </div>
       )}
-      
+
       {/* Hidden file input */}
       <Input
         type="file"
@@ -737,7 +736,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       />
     </div>
   );
-  
+
   // Render appropriate modal type based on screen size
   return isMobile ? (
     <Sheet open={isOpen} onOpenChange={handleClose}>
