@@ -18,7 +18,11 @@ import {
   Lock,
   Star,
   Info,
-  ArrowLeft
+  ArrowLeft,
+  RefreshCw,
+  ImageIcon,
+  Clock,
+  Award
 } from 'lucide-react';
 import type { QuestChallenge } from '@shared/schema';
 
@@ -57,10 +61,7 @@ const useMobile = () => {
 };
 
 // Upload states
-type UploadStage = 'idle' | 'uploading' | 'analyzing' | 'complete' | 'error' | 'verifying';
-
-// Modal views
-type ModalView = 'info' | 'camera' | 'result';
+type UploadStage = 'idle' | 'uploading' | 'analyzing' | 'complete' | 'error';
 
 interface ChallengeModalProps {
   challengeId: string | null;
@@ -74,9 +75,6 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // View state management
-  const [currentView, setCurrentView] = useState<ModalView>('info');
-
   // Upload state management
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -84,7 +82,6 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   const [uploadProgress, setUploadProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState<string>("");
   const [analysisResult, setAnalysisResult] = useState<PhotoAnalysisResult | null>(null);
-  const [abortController, setAbortController] = useState<AbortController | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -100,18 +97,19 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     enabled: !!challengeId && isOpen && !!user,
   });
 
-  const isCompleted = Array.isArray(userProgress) && userProgress.some((p: QuestProgressData) => p.questId === challengeId && p.isCompleted);
+  const isCompleted = Array.isArray(userProgress) && userProgress.some((p: QuestProgressData) => 
+    p.questId === challengeId && p.isCompleted
+  );
   const isLocked = challenge && !(challenge as any).isUnlocked;
 
   // Reset state when modal opens/closes
   useEffect(() => {
     if (isOpen) {
-      setCurrentView('info');
       resetUploadState();
     }
   }, [isOpen, challengeId]);
 
-  // Cleanup preview URL when modal closes or URL changes
+  // Cleanup preview URL when modal closes
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -120,25 +118,10 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     };
   }, [previewUrl]);
 
-  // Cleanup abort controller on unmount
-  useEffect(() => {
-    return () => {
-      if (abortController) {
-        abortController.abort();
-      }
-    };
-  }, [abortController]);
-
   const resetUploadState = () => {
-    if (abortController) {
-      abortController.abort();
-      setAbortController(null);
-    }
-
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
     }
-
     setPreviewUrl(null);
     setSelectedFile(null);
     setAnalysisResult(null);
@@ -155,22 +138,17 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Frontend validation
+    // Validation
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
-
     if (!allowedTypes.includes(file.type)) {
       toast({
-        title: "Nepodporovaný formát souboru",
+        title: "Nepodporovaný formát",
         description: "Povolené formáty: JPG, JPEG, PNG",
         variant: "destructive",
       });
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
       return;
     }
 
-    // Check file size (5MB limit)
     const maxSize = 5 * 1024 * 1024; // 5MB
     if (file.size > maxSize) {
       toast({
@@ -178,23 +156,19 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
         description: `Maximální velikost: 5MB. Váš soubor: ${(file.size / (1024 * 1024)).toFixed(1)}MB`,
         variant: "destructive",
       });
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
       return;
     }
 
-    // Create preview URL and switch to camera view
+    // Create preview and set file
     const newPreviewUrl = URL.createObjectURL(file);
     setPreviewUrl(newPreviewUrl);
     setSelectedFile(file);
     setAnalysisResult(null);
     setUploadStage('idle');
     setUploadProgress(0);
-    setCurrentView('camera');
   };
 
-  // Handle camera capture
+  // Handle camera/gallery actions
   const handleCameraCapture = () => {
     if (fileInputRef.current) {
       fileInputRef.current.setAttribute('capture', 'environment');
@@ -202,8 +176,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     }
   };
 
-  // Handle file picker
-  const handleFilePickerOpen = () => {
+  const handleGallerySelect = () => {
     if (fileInputRef.current) {
       fileInputRef.current.removeAttribute('capture');
       fileInputRef.current.click();
@@ -213,122 +186,97 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   // Upload mutation
   const uploadMutation = useMutation({
     mutationFn: async () => {
-      // Create abort controller
-      const controller = new AbortController();
-      setAbortController(controller);
+      if (!selectedFile) throw new Error('Nebyl vybrán žádný soubor');
 
-      // Reset states
       setUploadStage('uploading');
       setUploadProgress(0);
       setCurrentStep("Připravuji nahrávání...");
 
-      const file = selectedFile;
-      if (!file) throw new Error('No file selected');
-
-      // Create FormData
       const formData = new FormData();
-      formData.append('photo', file);
+      formData.append('photo', selectedFile);
       if (challenge?.id) {
         formData.append('questId', challenge.id);
       }
 
-      // Simulated progress during preparation
-      setCurrentStep("Připravuji soubor...");
-      await new Promise(resolve => {
-        let prepProgress = 0;
-        const prepInterval = setInterval(() => {
-          prepProgress += 2;
-          setUploadProgress(Math.min(prepProgress, 20));
-          if (prepProgress >= 20) {
-            clearInterval(prepInterval);
-            resolve(undefined);
-          }
-        }, 100);
-      });
+      // Progress simulation for upload
+      const uploadInterval = setInterval(() => {
+        setUploadProgress(prev => {
+          if (prev < 40) return prev + 2;
+          return prev;
+        });
+      }, 100);
 
-      setCurrentStep("Nahrávám fotku...");
-
-      // Get auth token
-      const token = localStorage.getItem('auth_token');
-      const headers: Record<string, string> = {};
-
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
-
-      // Upload with abort signal
-      const response = await fetch('/api/photos/upload', {
-        method: 'POST',
-        headers,
-        body: formData,
-        credentials: 'include',
-        signal: controller.signal
-      });
-
-      setUploadProgress(50);
-      setCurrentStep("AI analyzuje fotku...");
-
-      if (!response.ok) {
-        let error;
-        try {
-          error = await response.json();
-        } catch {
-          error = { message: `HTTP ${response.status}: ${response.statusText}` };
+      try {
+        const token = localStorage.getItem('auth_token');
+        const headers: Record<string, string> = {};
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
         }
-        throw new Error(error.message || 'Upload failed');
-      }
 
-      // AI Analysis stage
-      setUploadStage('analyzing');
+        setCurrentStep("Nahrávám fotku...");
+        const response = await fetch('/api/photos/upload', {
+          method: 'POST',
+          headers,
+          body: formData,
+          credentials: 'include',
+        });
 
-      // Simulated analysis progress (50-90%)
-      await new Promise(resolve => {
-        let analysisProgress = 50;
+        clearInterval(uploadInterval);
+        setUploadProgress(50);
+        setUploadStage('analyzing');
+        setCurrentStep("AI analyzuje fotku...");
+
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({ 
+            message: `HTTP ${response.status}: ${response.statusText}` 
+          }));
+          throw new Error(error.message || 'Nahrávání selhalo');
+        }
+
+        // Analysis progress simulation
         const analysisInterval = setInterval(() => {
-          analysisProgress += 3;
-          setUploadProgress(Math.min(analysisProgress, 90));
-
-          if (analysisProgress >= 60) {
-            setCurrentStep("Porovnávám s požadavky výzvy...");
-          }
-          if (analysisProgress >= 75) {
-            setCurrentStep("Dokončuji vyhodnocení...");
-          }
-          if (analysisProgress >= 90) {
-            clearInterval(analysisInterval);
-            resolve(undefined);
-          }
+          setUploadProgress(prev => {
+            if (prev < 90) return prev + 3;
+            return prev;
+          });
         }, 150);
-      });
 
-      setUploadProgress(100);
-      setCurrentStep("Hotovo!");
+        setTimeout(() => {
+          setCurrentStep("Vyhodnocuji shodu s požadavky...");
+        }, 1000);
 
-      return await response.json();
+        setTimeout(() => {
+          clearInterval(analysisInterval);
+          setUploadProgress(100);
+          setCurrentStep("Dokončuji vyhodnocení...");
+        }, 2000);
+
+        return await response.json();
+      } catch (error) {
+        clearInterval(uploadInterval);
+        throw error;
+      }
     },
     onSuccess: (result) => {
       setUploadStage('complete');
       setAnalysisResult(result);
-      setCurrentStep("Úspěšně dokončeno!");
-      setCurrentView('result');
+      setCurrentStep("Hotovo!");
 
       toast({
-        title: result.isVerified ? "Fotka přijata! 🎉" : "Fotka zamítnuta",
+        title: result.isVerified ? "Fotka přijata! 🎉" : "Fotka nepřijata",
         description: result.isVerified 
           ? "Skvěle! Vaše fotka splňuje požadavky výzvy."
           : result.explanation || 'Fotka neodpovídá zadání výzvy.',
         variant: result.isVerified ? "default" : "destructive",
       });
 
-      // Invalidate queries to refresh data
+      // Refresh data
       queryClient.invalidateQueries({ queryKey: ['/api/photos'] });
       queryClient.invalidateQueries({ queryKey: ['/api/user/quest-progress'] });
       queryClient.invalidateQueries({ queryKey: ['/api/quest-challenges'] });
     },
     onError: (error: Error) => {
       setUploadStage('error');
-      console.error('Upload failed:', error);
-
       toast({
         title: "Chyba při nahrávání",
         description: error.message || "Něco se pokazilo. Zkuste to znovu.",
@@ -346,381 +294,305 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     return Camera;
   };
 
-  // Handle close modal
+  // Handle close
   const handleClose = () => {
     resetUploadState();
     onClose();
   };
 
-  // Handle back navigation
-  const handleBack = () => {
-    if (currentView === 'camera') {
-      setCurrentView('info');
-      resetUploadState();
-    } else if (currentView === 'result') {
-      setCurrentView('info');
-      resetUploadState();
-    }
-  };
+  // Render loading state
+  if (challengeLoading || progressLoading) {
+    return (
+      <Dialog open={isOpen} onOpenChange={handleClose}>
+        <DialogContent className="max-w-md">
+          <div className="flex items-center justify-center p-8">
+            <div className="w-8 h-8 border-4 border-romantic/20 border-t-romantic rounded-full animate-spin"></div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
-  if (!isOpen || !challengeId) return null;
+  if (!isOpen || !challengeId || !challenge) return null;
 
-  // Content component that works for both Dialog and Sheet
-  const ModalContent = () => (
+  // Main content component
+  const MainContent = () => (
     <div className="space-y-6">
-      {/* Header with back button */}
-      {currentView !== 'info' && (
-        <div className="flex items-center gap-3 pb-4 border-b border-gray-200">
-          <GlassButton
-            variant="outline"
-            size="sm"
-            onClick={handleBack}
-            className="p-2"
-          >
-            <ArrowLeft size={16} />
-          </GlassButton>
-          <h3 className="font-display font-semibold text-lg text-charcoal">
-            {currentView === 'camera' ? 'Nahrát fotku' : 'Výsledek hodnocení'}
-          </h3>
-        </div>
-      )}
-
-      {/* Info View */}
-      {currentView === 'info' && (
-        <>
-          {/* Challenge Info Header */}
-          {challengeLoading ? (
-            <div className="animate-pulse space-y-4">
-              <div className="h-8 bg-gray-200 rounded"></div>
-              <div className="h-20 bg-gray-200 rounded"></div>
-            </div>
-          ) : challenge ? (
-            <div className="space-y-6">
-              {/* Challenge Header */}
-              <div className="flex items-start gap-4">
-                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-md ${
-                  isCompleted 
-                    ? 'bg-gradient-to-br from-romantic to-love' 
-                    : isLocked
-                      ? 'bg-gradient-to-br from-charcoal/40 to-charcoal/60'
-                      : 'bg-gradient-to-br from-romantic to-love'
-                }`}>
-                  {isCompleted ? (
-                    <CheckCircle className="text-white" size={24} />
-                  ) : isLocked ? (
-                    <Lock className="text-white" size={24} />
-                  ) : (
-                    (() => {
-                      const Icon = getQuestIcon(challenge.title);
-                      return <Icon className="text-white" size={24} />;
-                    })()
-                  )}
-                </div>
-
-                <div className="flex-1">
-                  <h2 className="text-2xl font-display font-bold text-charcoal mb-3">
-                    {challenge.title}
-                  </h2>
-                  <p className="text-charcoal/70 mb-4 text-lg">
-                    {challenge.description}
-                  </p>
-
-                  {/* Status and points */}
-                  <div className="flex items-center gap-4 text-sm">
-                    <div className={`px-3 py-2 rounded-full text-sm font-medium ${
-                      isCompleted 
-                        ? 'bg-romantic/20 text-romantic' 
-                        : isLocked
-                          ? 'bg-charcoal/20 text-charcoal/60'
-                          : 'bg-blue-100 text-blue-800'
-                    }`}>
-                      {isCompleted ? '✅ Splněno' : isLocked ? '🔒 Uzamčeno' : '🎯 Aktivní'}
-                    </div>
-
-                    <div className="flex items-center gap-2 text-romantic font-semibold">
-                      <Trophy size={18} />
-                      <span>+{challenge.points} bodů</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Requirements card */}
-              <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-6 rounded-2xl border border-blue-200">
-                <div className="flex items-center gap-2 mb-4">
-                  <Info className="text-blue-600" size={20} />
-                  <h4 className="font-semibold text-blue-900">Co potřebujeme na fotce</h4>
-                </div>
-                <div className="space-y-3 text-sm text-blue-800">
-                  {(challenge.title.includes('Ano') || challenge.title.includes('polibek')) && (
-                    <div className="space-y-2">
-                      <p><strong>📸 Zachyťte:</strong> Okamžik "Ano" nebo první novomanželský polibek</p>
-                      <p><strong>👰🤵 Kdo:</strong> Novomanželé během svatebního obřadu</p>
-                      <p><strong>💝 Tip:</strong> Soustřeďte se na emoce a důležité okamžiky</p>
-                    </div>
-                  )}
-                  {(challenge.title.includes('prstýnek') || challenge.title.includes('Výměna') || challenge.title.includes('rukou')) && (
-                    <div className="space-y-2">
-                      <p><strong>📸 Zachyťte:</strong> Detail snubních prstenů nebo rukou s prsteny</p>
-                      <p><strong>👐 Kdo:</strong> Ruce novomanželů s viditelnými prsteny</p>
-                      <p><strong>💝 Tip:</strong> Fotka musí být ostrá a detailní</p>
-                    </div>
-                  )}
-                  {(challenge.title.includes('tanec') || challenge.title.includes('tančí')) && (
-                    <div className="space-y-2">
-                      <p><strong>📸 Zachyťte:</strong> Tanec na svatbě</p>
-                      <p><strong>💃🕺 Kdo:</strong> Novomanželé nebo svatební hosté při tanci</p>
-                      <p><strong>💝 Tip:</strong> Zachyťte pohyb a radost z tance</p>
-                    </div>
-                  )}
-                  {!(challenge.title.includes('Ano') || challenge.title.includes('polibek') ||
-                     challenge.title.includes('prstýnek') || challenge.title.includes('Výměna') ||
-                     challenge.title.includes('rukou') || challenge.title.includes('tanec') ||
-                     challenge.title.includes('tančí')) && (
-                    <div className="space-y-2">
-                      <p><strong>📸 Zachyťte:</strong> Fotku odpovídající tématu úkolu</p>
-                      <p><strong>💝 Tip:</strong> Buďte kreativní, ale držte se tématu výzvy!</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Action buttons */}
-              <div className="space-y-3">
-                {!user ? (
-                  <div className="text-center py-8">
-                    <AlertCircle className="mx-auto text-amber-500 mb-4" size={48} />
-                    <p className="text-charcoal/70">Pro nahrání fotky se musíte přihlásit</p>
-                  </div>
-                ) : isLocked ? (
-                  <div className="text-center py-8">
-                    <Lock className="mx-auto text-charcoal/60 mb-4" size={48} />
-                    <p className="text-charcoal/70">Tato výzva je uzamčená</p>
-                  </div>
-                ) : isCompleted ? (
-                  <div className="text-center py-8">
-                    <CheckCircle className="mx-auto text-romantic mb-4" size={48} />
-                    <p className="text-charcoal/70">Výzva již byla splněna! 🎉</p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <GlassButton
-                        onClick={handleCameraCapture}
-                        variant="primary"
-                        size="lg"
-                        className="min-h-[60px] text-base font-semibold"
-                        data-testid="button-camera-capture"
-                      >
-                        <Camera size={24} />
-                        <span>Vyfotit teď</span>
-                      </GlassButton>
-                      <GlassButton
-                        onClick={handleFilePickerOpen}
-                        variant="outline"
-                        size="lg"
-                        className="min-h-[60px] text-base font-semibold"
-                        data-testid="button-file-picker"
-                      >
-                        <Upload size={24} />
-                        <span>Vybrat z galerie</span>
-                      </GlassButton>
-                    </div>
-
-                    {/* Technical info */}
-                    <div className="bg-gray-50 p-4 rounded-xl">
-                      <p className="text-sm text-gray-600 text-center">
-                        📱 Formáty: JPG, PNG • Maximální velikost: 5 MB
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          ) : null}
-        </>
-      )}
-
-      {/* Camera View */}
-      {currentView === 'camera' && (
-        <div className="space-y-6">
-          {/* Photo preview */}
-          {selectedFile && previewUrl && (
-            <div className="space-y-4">
-              <div className="relative">
-                <img
-                  src={previewUrl}
-                  alt="Náhled fotky"
-                  className="w-full h-80 object-cover rounded-2xl shadow-lg"
-                  data-testid="img-photo-preview"
-                />
-                <div className="absolute top-3 right-3 bg-black/50 text-white text-sm px-3 py-1 rounded-full">
-                  {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
-                </div>
-              </div>
-
-              <div className="bg-white/50 backdrop-blur-sm p-4 rounded-xl">
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl">📎</span>
-                  <div className="flex-1">
-                    <p className="font-medium text-charcoal">{selectedFile.name}</p>
-                    <p className="text-sm text-charcoal/60">
-                      {selectedFile.type} • {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+      {/* Challenge Header */}
+      <div className="flex items-start gap-4 pb-6 border-b border-gray-100">
+        <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg ${
+          isCompleted 
+            ? 'bg-gradient-to-br from-emerald-500 to-emerald-600' 
+            : isLocked
+              ? 'bg-gradient-to-br from-gray-400 to-gray-500'
+              : 'bg-gradient-to-br from-romantic to-love'
+        }`}>
+          {isCompleted ? (
+            <CheckCircle className="text-white" size={24} />
+          ) : isLocked ? (
+            <Lock className="text-white" size={24} />
+          ) : (
+            (() => {
+              const Icon = getQuestIcon(challenge.title);
+              return <Icon className="text-white" size={24} />;
+            })()
           )}
+        </div>
 
-          {/* Upload controls */}
-          <div className="space-y-4">
-            {/* Upload button */}
-            <GlassButton
-              onClick={() => uploadMutation.mutate()}
-              disabled={!selectedFile || uploadStage === 'uploading' || uploadStage === 'analyzing' || uploadStage === 'verifying'}
-              variant="primary"
-              size="lg"
-              className={`w-full min-h-[60px] text-lg font-semibold transition-all duration-300 ${
-                selectedFile && uploadStage === 'idle'
-                  ? 'animate-pulse ring-4 ring-romantic/30 shadow-lg shadow-romantic/30'
-                  : ''
-              }`}
-              data-testid="button-upload-confirm"
-            >
-              {uploadStage === 'idle' && (
-                <>
-                  <Upload className="w-6 h-6" />
-                  <span>Nahrát a vyhodnotit</span>
-                </>
-              )}
-              {(uploadStage === 'uploading' || uploadStage === 'analyzing') && (
-                <>
-                  <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Vyhodnocuji...</span>
-                </>
-              )}
-              {uploadStage === 'complete' && (
-                <>
-                  <CheckCircle className="w-6 h-6" />
-                  <span>Hotovo!</span>
-                </>
-              )}
-              {uploadStage === 'error' && (
-                <>
-                  <AlertCircle className="w-6 h-6" />
-                  <span>Zkusit znovu</span>
-                </>
-              )}
-            </GlassButton>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-xl md:text-2xl font-display font-bold text-charcoal mb-2 line-clamp-2">
+            {challenge.title}
+          </h2>
+          <p className="text-charcoal/70 text-sm md:text-base mb-3 line-clamp-3">
+            {challenge.description}
+          </p>
 
-            {/* Change photo button */}
-            <GlassButton
-              onClick={() => {
-                resetUploadState();
-                setCurrentView('info');
-              }}
-              variant="outline"
-              size="md"
-              className="w-full"
-              disabled={uploadStage === 'uploading' || uploadStage === 'analyzing' || uploadStage === 'verifying'}
-            >
-              <Camera size={16} />
-              <span>Vybrat jinou fotku</span>
-            </GlassButton>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className={`px-3 py-1 rounded-full text-xs font-medium ${
+              isCompleted 
+                ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' 
+                : isLocked
+                  ? 'bg-gray-100 text-gray-600 border border-gray-200'
+                  : 'bg-blue-100 text-blue-700 border border-blue-200'
+            }`}>
+              {isCompleted ? '✅ Splněno' : isLocked ? '🔒 Uzamčeno' : '🎯 Aktivní'}
+            </div>
 
-            {/* Upload progress */}
-            {(uploadStage === 'uploading' || uploadStage === 'analyzing') && (
-              <div className="space-y-3 bg-white/50 backdrop-blur-sm p-4 rounded-xl">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-charcoal/70">{currentStep}</span>
-                  <span className="text-romantic font-medium">{uploadProgress}%</span>
-                </div>
-                <Progress value={uploadProgress} className="h-2" />
-              </div>
-            )}
+            <div className="flex items-center gap-1 text-romantic font-semibold text-sm">
+              <Award size={16} />
+              <span>+{challenge.points} bodů</span>
+            </div>
           </div>
         </div>
-      )}
+      </div>
 
-      {/* Result View */}
-      {currentView === 'result' && analysisResult && (
-        <div className="space-y-6">
+      {/* Requirements Section */}
+      <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4 md:p-6 rounded-2xl border border-blue-200">
+        <div className="flex items-center gap-2 mb-4">
+          <Info className="text-blue-600" size={20} />
+          <h4 className="font-semibold text-blue-900">Co potřebujeme na fotce</h4>
+        </div>
+        <div className="space-y-2 text-sm text-blue-800">
+          {challenge.title.includes('Ano') || challenge.title.includes('polibek') ? (
+            <>
+              <p><strong>📸 Zachyťte:</strong> Okamžik "Ano" nebo první novomanželský polibek</p>
+              <p><strong>👰🤵 Kdo:</strong> Novomanželé během svatebního obřadu</p>
+              <p><strong>💡 Tip:</strong> Soustřeďte se na emoce a důležité okamžiky</p>
+            </>
+          ) : challenge.title.includes('prstýnek') || challenge.title.includes('ruce') ? (
+            <>
+              <p><strong>📸 Zachyťte:</strong> Detail snubních prstenů nebo rukou s prsteny</p>
+              <p><strong>👐 Focus:</strong> Ruce novomanželů s viditelnými prsteny</p>
+              <p><strong>💡 Tip:</strong> Fotka musí být ostrá a detailní</p>
+            </>
+          ) : challenge.title.includes('tanec') ? (
+            <>
+              <p><strong>📸 Zachyťte:</strong> Tanec na svatbě</p>
+              <p><strong>💃🕺 Kdo:</strong> Novomanželé nebo svatební hosté při tanci</p>
+              <p><strong>💡 Tip:</strong> Zachyťte pohyb a radost z tance</p>
+            </>
+          ) : (
+            <>
+              <p><strong>📸 Zachyťte:</strong> Fotku odpovídající tématu úkolu</p>
+              <p><strong>💡 Tip:</strong> Buďte kreativní, ale držte se tématu výzvy!</p>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Content based on state */}
+      {!user ? (
+        <div className="text-center py-8">
+          <AlertCircle className="mx-auto text-amber-500 mb-4" size={48} />
+          <h3 className="text-lg font-semibold text-charcoal mb-2">Přihlášení potřeba</h3>
+          <p className="text-charcoal/70">Pro nahrání fotky se musíte nejdříve přihlásit</p>
+        </div>
+      ) : isLocked ? (
+        <div className="text-center py-8">
+          <Lock className="mx-auto text-gray-500 mb-4" size={48} />
+          <h3 className="text-lg font-semibold text-charcoal mb-2">Výzva uzamčena</h3>
+          <p className="text-charcoal/70">Tato výzva zatím není dostupná</p>
+        </div>
+      ) : isCompleted ? (
+        <div className="text-center py-8">
+          <div className="w-16 h-16 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4">
+            <CheckCircle className="text-white" size={32} />
+          </div>
+          <h3 className="text-lg font-semibold text-emerald-700 mb-2">Výzva splněna! 🎉</h3>
+          <p className="text-charcoal/70">Gratulujeme k úspěšnému dokončení této výzvy</p>
+        </div>
+      ) : uploadStage === 'complete' && analysisResult ? (
+        /* Result View */
+        <div className="space-y-4">
           {analysisResult.isVerified ? (
-            <div className="bg-gradient-to-br from-green-50 to-emerald-100 p-6 rounded-2xl border border-green-200">
-              <div className="text-center space-y-4">
-                <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto">
-                  <CheckCircle className="text-white" size={32} />
-                </div>
-                <div>
-                  <h3 className="text-2xl font-display font-bold text-green-900 mb-2">
-                    Skvěle! Fotka přijata! 🎉
-                  </h3>
-                  <p className="text-green-800">
-                    Vaše fotka splňuje požadavky výzvy a byla přidána do galerie.
-                  </p>
-                  {analysisResult.confidence && (
-                    <p className="text-green-700 text-sm mt-3">
-                      AI hodnocení: {Math.round(analysisResult.confidence * 100)}%
-                    </p>
-                  )}
-                </div>
-                {challenge && (
-                  <div className="flex items-center justify-center gap-2 text-green-800 bg-green-200 px-4 py-2 rounded-full">
-                    <Star className="text-gold" size={20} fill="currentColor" />
-                    <span className="font-semibold">+{challenge.points} bodů získáno!</span>
-                  </div>
-                )}
+            <div className="bg-gradient-to-br from-emerald-50 to-green-100 p-6 rounded-2xl border border-emerald-200 text-center">
+              <div className="w-16 h-16 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                <CheckCircle className="text-white" size={32} />
+              </div>
+              <h3 className="text-xl font-display font-bold text-emerald-900 mb-2">
+                Skvěle! Fotka přijata! 🎉
+              </h3>
+              <p className="text-emerald-800 mb-4">
+                Vaše fotka splňuje požadavky výzvy a byla přidána do galerie.
+              </p>
+              {analysisResult.confidence && (
+                <p className="text-emerald-700 text-sm mb-4">
+                  AI hodnocení: {Math.round(analysisResult.confidence * 100)}%
+                </p>
+              )}
+              <div className="flex items-center justify-center gap-2 bg-emerald-200 text-emerald-800 px-4 py-2 rounded-full">
+                <Star className="text-amber-500" size={20} fill="currentColor" />
+                <span className="font-semibold">+{challenge.points} bodů získáno!</span>
               </div>
             </div>
           ) : (
-            <div className="bg-gradient-to-br from-red-50 to-pink-100 p-6 rounded-2xl border border-red-200">
-              <div className="text-center space-y-4">
-                <div className="w-16 h-16 bg-red-500 rounded-full flex items-center justify-center mx-auto">
-                  <AlertCircle className="text-white" size={32} />
-                </div>
-                <div>
-                  <h3 className="text-2xl font-display font-bold text-red-900 mb-2">
-                    Fotka neprošla hodnocením
-                  </h3>
-                  <p className="text-red-800">
-                    {analysisResult.explanation || 'Fotka bohužel neodpovídá zadání výzvy. Zkuste vyfotografovat něco jiného.'}
-                  </p>
-                  {analysisResult.confidence && (
-                    <p className="text-red-700 text-sm mt-3">
-                      AI hodnocení: {Math.round(analysisResult.confidence * 100)}%
-                    </p>
-                  )}
-                </div>
+            <div className="bg-gradient-to-br from-red-50 to-pink-100 p-6 rounded-2xl border border-red-200 text-center">
+              <div className="w-16 h-16 bg-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                <AlertCircle className="text-white" size={32} />
               </div>
+              <h3 className="text-xl font-display font-bold text-red-900 mb-2">
+                Fotka nepřijata
+              </h3>
+              <p className="text-red-800 mb-4">
+                {analysisResult.explanation || 'Fotka bohužel neodpovídá zadání výzvy.'}
+              </p>
+              {analysisResult.confidence && (
+                <p className="text-red-700 text-sm">
+                  AI hodnocení: {Math.round(analysisResult.confidence * 100)}%
+                </p>
+              )}
             </div>
           )}
 
-          {/* Action buttons */}
-          <div className="space-y-3">
+          <div className="flex gap-3">
             {!analysisResult.isVerified && (
               <GlassButton
-                onClick={() => {
-                  resetUploadState();
-                  setCurrentView('info');
-                }}
+                onClick={resetUploadState}
                 variant="primary"
                 size="lg"
-                className="w-full"
+                className="flex-1"
               >
                 <Camera size={20} />
                 <span>Zkusit znovu</span>
               </GlassButton>
             )}
-
             <GlassButton
               onClick={handleClose}
+              variant={analysisResult.isVerified ? "primary" : "outline"}
+              size="lg"
+              className="flex-1"
+            >
+              <span>Zavřít</span>
+            </GlassButton>
+          </div>
+        </div>
+      ) : selectedFile && previewUrl ? (
+        /* Photo Preview & Upload */
+        <div className="space-y-4">
+          <div className="relative">
+            <img
+              src={previewUrl}
+              alt="Náhled fotky"
+              className="w-full h-64 md:h-80 object-cover rounded-2xl shadow-lg"
+            />
+            <div className="absolute top-3 right-3 bg-black/70 text-white text-xs px-2 py-1 rounded-lg">
+              {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
+            </div>
+          </div>
+
+          <div className="bg-white/80 backdrop-blur-sm p-4 rounded-xl border border-gray-200">
+            <div className="flex items-center gap-3">
+              <ImageIcon className="text-gray-500" size={20} />
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-charcoal truncate">{selectedFile.name}</p>
+                <p className="text-sm text-charcoal/60">
+                  {selectedFile.type} • {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Upload Progress */}
+          {(uploadStage === 'uploading' || uploadStage === 'analyzing') && (
+            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-xl border border-blue-200">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                  <span className="text-sm font-medium text-blue-900">{currentStep}</span>
+                </div>
+                <span className="text-sm font-semibold text-blue-700">{uploadProgress}%</span>
+              </div>
+              <Progress value={uploadProgress} className="h-2" />
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="flex gap-3">
+            <GlassButton
+              onClick={() => uploadMutation.mutate()}
+              disabled={uploadStage === 'uploading' || uploadStage === 'analyzing'}
+              variant="primary"
+              size="lg"
+              className="flex-1"
+            >
+              {uploadStage === 'idle' && (
+                <>
+                  <Upload size={20} />
+                  <span>Nahrát a vyhodnotit</span>
+                </>
+              )}
+              {(uploadStage === 'uploading' || uploadStage === 'analyzing') && (
+                <>
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span>Zpracovávám...</span>
+                </>
+              )}
+              {uploadStage === 'error' && (
+                <>
+                  <RefreshCw size={20} />
+                  <span>Zkusit znovu</span>
+                </>
+              )}
+            </GlassButton>
+
+            <GlassButton
+              onClick={resetUploadState}
               variant="outline"
               size="lg"
-              className="w-full"
+              disabled={uploadStage === 'uploading' || uploadStage === 'analyzing'}
             >
-              <span>{analysisResult.isVerified ? 'Zavřít' : 'Zavřít a zkusit později'}</span>
+              <X size={20} />
             </GlassButton>
+          </div>
+        </div>
+      ) : (
+        /* Initial Action Buttons */
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <GlassButton
+              onClick={handleCameraCapture}
+              variant="primary"
+              size="lg"
+              className="h-16 text-base font-semibold"
+            >
+              <Camera size={24} />
+              <span>Vyfotit teď</span>
+            </GlassButton>
+            <GlassButton
+              onClick={handleGallerySelect}
+              variant="outline"
+              size="lg"
+              className="h-16 text-base font-semibold"
+            >
+              <ImageIcon size={24} />
+              <span>Z galerie</span>
+            </GlassButton>
+          </div>
+
+          <div className="bg-gray-50 p-4 rounded-xl text-center">
+            <p className="text-sm text-gray-600">
+              📱 Formáty: JPG, PNG • Max: 5 MB
+            </p>
           </div>
         </div>
       )}
@@ -732,35 +604,27 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
         ref={fileInputRef}
         onChange={handleFileSelect}
         className="hidden"
-        data-testid="input-file-photo"
       />
     </div>
   );
 
-  // Render appropriate modal type based on screen size
+  // Render appropriate modal type
   return isMobile ? (
     <Sheet open={isOpen} onOpenChange={handleClose}>
-      <SheetContent 
-        side="bottom" 
-        className="max-h-[95vh] overflow-y-auto"
-        data-testid="challenge-sheet-mobile"
-      >
-        <SheetHeader>
-          <SheetTitle>Fotografická výzva</SheetTitle>
+      <SheetContent side="bottom" className="max-h-[95vh] overflow-y-auto p-6">
+        <SheetHeader className="mb-6">
+          <SheetTitle className="text-left">Fotografická výzva</SheetTitle>
         </SheetHeader>
-        <ModalContent />
+        <MainContent />
       </SheetContent>
     </Sheet>
   ) : (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent 
-        className="max-w-2xl max-h-[95vh] overflow-y-auto"
-        data-testid="challenge-dialog-desktop"
-      >
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Fotografická výzva</DialogTitle>
         </DialogHeader>
-        <ModalContent />
+        <MainContent />
       </DialogContent>
     </Dialog>
   );
