@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
 import GlassButton from '@/components/ui/glass-button';
@@ -305,6 +305,10 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     return (
       <Dialog open={isOpen} onOpenChange={handleClose}>
         <DialogContent className="max-w-md">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Načítání výzvy</DialogTitle>
+            <DialogDescription>Prosím čekejte, načítáme data výzvy.</DialogDescription>
+          </DialogHeader>
           <div className="flex items-center justify-center p-8">
             <div className="w-8 h-8 border-4 border-romantic/20 border-t-romantic rounded-full animate-spin"></div>
           </div>
@@ -614,6 +618,9 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       <SheetContent side="bottom" className="max-h-[95vh] overflow-y-auto p-6">
         <SheetHeader className="mb-6">
           <SheetTitle className="text-left">Fotografická výzva</SheetTitle>
+          <SheetDescription className="text-left">
+            {challenge ? `Splňte výzvu: ${challenge.title}` : 'Nahrání a vyhodnocení fotografie'}
+          </SheetDescription>
         </SheetHeader>
         <MainContent />
       </SheetContent>
@@ -623,6 +630,9 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Fotografická výzva</DialogTitle>
+          <DialogDescription>
+            {challenge ? `Splňte výzvu: ${challenge.title}` : 'Nahrání a vyhodnocení fotografie'}
+          </DialogDescription>
         </DialogHeader>
         <MainContent />
       </DialogContent>
