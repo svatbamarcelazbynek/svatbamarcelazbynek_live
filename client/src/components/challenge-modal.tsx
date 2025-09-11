@@ -305,7 +305,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     return (
       <Dialog open={isOpen} onOpenChange={handleClose}>
         <DialogContent className="max-w-md">
-          <DialogHeader className="sr-only">
+          <DialogHeader>
             <DialogTitle>Načítání výzvy</DialogTitle>
             <DialogDescription>Prosím čekejte, načítáme data výzvy.</DialogDescription>
           </DialogHeader>
