@@ -268,7 +268,32 @@ export default function Profile() {
   // Only show full loading for critical data
   const isCriticalLoading = levelLoading && achievementsLoading && streaksLoading;
 
-  // Show error state only if ALL critical queries fail
+  // Check if any error is related to authentication
+  const hasAuthError = [levelError, achievementsError, streaksError].some(error => 
+    error && (error.message.includes('401') || error.message.includes('Neplatný nebo vypršený token') || error.message.includes('Přihlášení je vyžadováno'))
+  );
+
+  // If authentication error, redirect to login
+  if (hasAuthError) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-sage p-4 md:p-8">
+        <div className="max-w-6xl mx-auto pt-20 md:pt-24">
+          <div className="text-center py-12">
+            <Trophy size={48} className="text-charcoal/30 mx-auto mb-4" />
+            <p className="text-charcoal/70 mb-4">Pro zobrazení profilu se musíte přihlásit</p>
+            <p className="text-charcoal/50 text-sm mb-4">
+              Vaše relace vypršela nebo nejste přihlášeni
+            </p>
+            <Button onClick={() => window.location.href = '/'} data-testid="button-login-profile">
+              Přihlásit se
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state only if ALL critical queries fail with non-auth errors
   if (levelError && achievementsError && streaksError) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-sage p-4 md:p-8">

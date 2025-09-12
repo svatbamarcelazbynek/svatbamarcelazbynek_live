@@ -1,4 +1,3 @@
-
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 
 interface User {
@@ -17,6 +16,9 @@ interface AuthContextType {
   logout: () => void;
   isLoading: boolean;
   isLoggingOut: boolean;
+  error: string | null;
+  clearError: () => void;
+  handleAuthError: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -26,6 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
 
   useEffect(() => {
     // Check for existing session on app start
@@ -42,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem("auth_user");
       }
     }
-    
+
     setIsLoading(false);
   }, []);
 
@@ -55,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     setIsLoggingOut(true);
-    
+
     if (token) {
       try {
         await fetch("/api/auth/logout", {
@@ -79,8 +83,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoggingOut(false);
   };
 
+  const clearError = () => {
+    setError(null);
+  };
+
+  const handleAuthError = () => {
+    // Clear invalid token and redirect to home
+    localStorage.removeItem('auth_token');
+    setUser(null);
+    setToken(null);
+    setError('Vaše relace vypršela. Přihlaste se znovu.');
+  };
+
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoading, isLoggingOut }}>
+    <AuthContext.Provider value={{ user, token, login, logout, isLoading, isLoggingOut, error, clearError, handleAuthError }}>
       {children}
     </AuthContext.Provider>
   );
