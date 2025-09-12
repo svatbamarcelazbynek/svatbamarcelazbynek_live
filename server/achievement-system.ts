@@ -226,10 +226,21 @@ export class AchievementSystem {
           const allGames = await storage.getMiniGames();
           const playedGames = await storage.getMiniGameScores(userId);
           const uniqueGames = new Set(playedGames.map(score => score.gameId));
+          console.log(`🎮 User ${userId} played ${uniqueGames.size}/${allGames.length} games`);
           return uniqueGames.size >= allGames.length ? 1 : 0;
         } catch (error) {
           console.warn('Error checking game completion for achievement:', error);
-          return 0;
+          // Fallback: check behavior logs for game activities
+          const gameActivities = relevantActions.filter(log => log.actionType === 'mini_game_played');
+          const uniqueGameTypes = new Set(gameActivities.map(log => {
+            try {
+              const details = JSON.parse(log.details || '{}');
+              return details.gameType || details.gameId;
+            } catch {
+              return null;
+            }
+          }).filter(Boolean));
+          return uniqueGameTypes.size >= 5 ? 1 : 0; // Assume 5 different game types
         }
       
       case 'upload_early':

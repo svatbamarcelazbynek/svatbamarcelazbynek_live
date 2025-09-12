@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -6,17 +6,17 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Navigation from "@/components/navigation";
-import { 
-  Trophy, 
-  Star, 
-  Zap, 
-  Target, 
+import {
+  Trophy,
+  Star,
+  Zap,
+  Target,
   Award,
   TrendingUp,
   Calendar,
   Clock,
   Camera,
-  GamepadIcon
+  GamepadIcon,
 } from "lucide-react";
 
 // Define types for better TypeScript support
@@ -226,11 +226,11 @@ export default function Profile() {
       ? (userLevel.experience / userLevel.experienceToNext) * 100
       : 0;
 
-    const unlockedIds = Array.isArray(userAchievements) 
+    const unlockedIds = Array.isArray(userAchievements)
       ? userAchievements.map((ua: any) => ua.achievementId).filter(Boolean)
       : [];
 
-    const unlocked = Array.isArray(allAchievements) 
+    const unlocked = Array.isArray(allAchievements)
       ? allAchievements.filter((a: any) => a && a.id && unlockedIds.includes(a.id))
       : [];
 
@@ -268,7 +268,49 @@ export default function Profile() {
   // Only show full loading for critical data
   const isCriticalLoading = levelLoading && achievementsLoading && streaksLoading;
 
-  // Show error state only if ALL critical queries fail
+  // Check if any error is related to authentication
+  const hasAuthError = [levelError, achievementsError, streaksError].some(error =>
+    error && (error.message.includes('401') || error.message.includes('Neplatný nebo vypršený token') || error.message.includes('Přihlášení je vyžadováno'))
+  );
+
+  // If authentication error, clear auth data and redirect - run only once
+  useEffect(() => {
+    if (hasAuthError) {
+      console.log('Authentication error detected, cleaning up...');
+      // Set flag to prevent multiple executions
+      const cleanupKey = 'auth_cleanup_in_progress';
+      if (localStorage.getItem(cleanupKey)) {
+        return; // Already cleaning up
+      }
+
+      localStorage.setItem(cleanupKey, 'true');
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_user');
+
+      // Redirect immediately without delay
+      window.location.replace('/');
+    }
+  }, [hasAuthError]);
+
+  // If authentication error, show cleanup message
+  if (hasAuthError) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-sage p-4 md:p-8">
+        <div className="max-w-6xl mx-auto pt-20 md:pt-24">
+          <div className="text-center py-12">
+            <Trophy size={48} className="text-charcoal/30 mx-auto mb-4" />
+            <p className="text-charcoal/70 mb-4">Vaše relace vypršela</p>
+            <p className="text-charcoal/50 text-sm mb-4">
+              Čistíme neplatné údaje a přesměrováváme...
+            </p>
+            <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-romantic"></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state only if ALL critical queries fail with non-auth errors
   if (levelError && achievementsError && streaksError) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-sage p-4 md:p-8">
@@ -532,7 +574,7 @@ export default function Profile() {
                   <div className="flex justify-between">
                     <span className="text-charcoal/70">Completion rate</span>
                     <span className="font-bold">
-                      {allAchievements.length > 0 
+                      {allAchievements.length > 0
                         ? Math.round((unlockedAchievements.length / allAchievements.length) * 100)
                         : 0}%
                     </span>
@@ -556,7 +598,7 @@ export default function Profile() {
                   <div className="flex justify-between">
                     <span className="text-charcoal/70">Poslednia aktivita</span>
                     <span className="font-bold text-sm">
-                      {userStreaks?.photoUpload?.lastActivityDate 
+                      {userStreaks?.photoUpload?.lastActivityDate
                         ? new Date(userStreaks.photoUpload.lastActivityDate).toLocaleDateString('cs-CZ')
                         : 'Nikdy'
                       }

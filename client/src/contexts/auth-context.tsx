@@ -1,4 +1,3 @@
-
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 
 interface User {
@@ -17,6 +16,10 @@ interface AuthContextType {
   logout: () => void;
   isLoading: boolean;
   isLoggingOut: boolean;
+  error: string | null;
+  clearError: () => void;
+  handleAuthError: () => void;
+  refreshUserData: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -26,6 +29,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
 
   useEffect(() => {
     // Check for existing session on app start
@@ -35,15 +40,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (savedToken && savedUser) {
       try {
         const userData = JSON.parse(savedUser);
-        setUser(userData);
-        setToken(savedToken);
+        
+        // Verify token validity before setting user data
+        fetch('/api/auth/me', {
+          headers: {
+            'Authorization': `Bearer ${savedToken}`
+          }
+        }).then(response => {
+          if (response.ok) {
+            // Token is valid, set user data
+            setUser(userData);
+            setToken(savedToken);
+          } else {
+            console.log('Stored token is invalid, clearing auth data');
+            localStorage.removeItem("auth_token");
+            localStorage.removeItem("auth_user");
+            setUser(null);
+            setToken(null);
+          }
+          setIsLoading(false);
+        }).catch(error => {
+          console.error('Token validation failed:', error);
+          localStorage.removeItem("auth_token");
+          localStorage.removeItem("auth_user");
+          setUser(null);
+          setToken(null);
+          setIsLoading(false);
+        });
       } catch (error) {
         localStorage.removeItem("auth_token");
         localStorage.removeItem("auth_user");
+        setUser(null);
+        setToken(null);
+        setIsLoading(false);
       }
+    } else {
+      setIsLoading(false);
     }
-    
-    setIsLoading(false);
   }, []);
 
   const login = (userData: User, authToken: string) => {
@@ -55,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     setIsLoggingOut(true);
-    
+
     if (token) {
       try {
         await fetch("/api/auth/logout", {
@@ -79,8 +112,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoggingOut(false);
   };
 
+  const clearError = () => {
+    setError(null);
+  };
+
+  const handleAuthError = () => {
+    console.log('Auth error handler called');
+    // Prevent multiple executions
+    if (!user && !token) {
+      return; // Already cleared
+    }
+    
+    // Clear invalid token and user data
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+    setUser(null);
+    setToken(null);
+    setError('Vaše relace vypršela. Přihlaste se znovu.');
+    
+    // Clear error after 3 seconds and redirect to home
+    setTimeout(() => {
+      setError(null);
+      if (window.location.pathname !== '/') {
+        window.location.replace('/');
+      }
+    }, 3000);
+  };
+
+  const refreshUserData = async () => {
+    if (!token) return;
+
+    try {
+      const response = await fetch('/api/auth/me', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+        localStorage.setItem('auth_user', JSON.stringify(userData));
+      } else if (response.status === 401) {
+        console.log('Token expired during refresh, clearing auth data');
+        handleAuthError();
+      }
+    } catch (error) {
+      console.error('Error refreshing user data:', error);
+      // Na síťovou chybu nereaguj vymazáním tokenu
+    }
+  };
+
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoading, isLoggingOut }}>
+    <AuthContext.Provider value={{ user, token, login, logout, isLoading, isLoggingOut, error, clearError, handleAuthError, refreshUserData }}>
       {children}
     </AuthContext.Provider>
   );

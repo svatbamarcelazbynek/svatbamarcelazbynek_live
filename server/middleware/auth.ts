@@ -70,6 +70,7 @@ export async function authenticateUser(req: AuthRequest, res: Response, next: Ne
     // Verify JWT token
     const payload = verifyToken(token);
     if (!payload) {
+      console.log('JWT verification failed: Invalid token');
       return res.status(401).json({ message: "Neplatný nebo vypršený token" });
     }
 
