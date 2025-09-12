@@ -346,37 +346,20 @@ export default function Profile() {
   useEffect(() => {
     if (hasAuthError) {
       console.log('Authentication error detected, cleaning up...');
-      // Set flag to prevent multiple executions
-      const cleanupKey = 'auth_cleanup_in_progress';
-      if (localStorage.getItem(cleanupKey)) {
-        return; // Already cleaning up
-      }
-
-      localStorage.setItem(cleanupKey, 'true');
+      
+      // Clear auth data
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
+      localStorage.removeItem('auth_cleanup_in_progress');
 
-      // Redirect immediately without delay
-      window.location.replace('/');
+      // Redirect to login immediately
+      window.location.href = '/login';
     }
   }, [hasAuthError]);
 
-  // If authentication error, show cleanup message
+  // If authentication error, redirect immediately
   if (hasAuthError) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-sage p-4 md:p-8">
-        <div className="max-w-6xl mx-auto pt-20 md:pt-24">
-          <div className="text-center py-12">
-            <Trophy size={48} className="text-charcoal/30 mx-auto mb-4" />
-            <p className="text-charcoal/70 mb-4">Vaše relace vypršela</p>
-            <p className="text-charcoal/50 text-sm mb-4">
-              Čistíme neplatné údaje a přesměrováváme...
-            </p>
-            <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-romantic"></div>
-          </div>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   // Show error state only if ALL critical queries fail with non-auth errors
