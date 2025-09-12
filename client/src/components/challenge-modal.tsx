@@ -85,22 +85,108 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch challenge details
-  const { data: challenge, isLoading: challengeLoading } = useQuery<QuestChallenge>({
-    queryKey: ['/api/quest-challenges', challengeId],
-    enabled: !!challengeId && isOpen,
-  });
+  // State for fetched data
+  const [challenge, setChallenge] = useState<QuestChallenge | null>(null);
+  const [userProgress, setUserProgress] = useState<QuestProgressData[]>([]);
+  const [challengeLoading, setChallengeLoading] = useState(true);
+  const [progressLoading, setProgressLoading] = useState(true);
+  const [error, setError] = useState<any>(null);
 
-  // Fetch user progress for this challenge
-  const { data: userProgress, isLoading: progressLoading } = useQuery<QuestProgressData[]>({
-    queryKey: ['/api/user/quest-progress', challengeId],
-    enabled: !!challengeId && isOpen && !!user,
-  });
+  // Direct fetch similar to PhotoQuest component
+  useEffect(() => {
+    const fetchChallengeData = async () => {
+      if (!challengeId || !isOpen) {
+        setChallengeLoading(false);
+        return;
+      }
+
+      try {
+        setChallengeLoading(true);
+        setError(null);
+        const token = localStorage.getItem('auth_token');
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+
+        // Use the same endpoint strategy as PhotoQuest
+        const endpoint = user ? '/api/quest-challenges/all-with-status' : '/api/quest-challenges';
+        const response = await fetch(endpoint, {
+          headers,
+          credentials: 'include',
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        const foundChallenge = data.find((c: any) => c.id === challengeId);
+        setChallenge(foundChallenge || null);
+        setError(null);
+      } catch (err) {
+        setError(err);
+        setChallenge(null);
+      } finally {
+        setChallengeLoading(false);
+      }
+    };
+
+    fetchChallengeData();
+  }, [challengeId, isOpen, user]); // Re-fetch if user status changes
+
+  // Fetch user progress directly
+  useEffect(() => {
+    const fetchUserProgress = async () => {
+      if (!challengeId || !user || !isOpen) {
+        setProgressLoading(false);
+        setUserProgress([]);
+        return;
+      }
+
+      try {
+        setProgressLoading(true);
+        const token = localStorage.getItem('auth_token');
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+
+        const response = await fetch('/api/user/quest-progress', {
+          headers,
+          credentials: 'include',
+        });
+
+        if (response.ok) {
+          const allProgress = await response.json();
+          const challengeProgress = allProgress.filter((p: QuestProgressData) => p.questId === challengeId);
+          setUserProgress(challengeProgress);
+        } else {
+          setUserProgress([]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch user progress:', err);
+        setUserProgress([]);
+      } finally {
+        setProgressLoading(false);
+      }
+    };
+
+    fetchUserProgress();
+  }, [challengeId, user, isOpen]);
 
   const isCompleted = Array.isArray(userProgress) && userProgress.some((p: QuestProgressData) => 
     p.questId === challengeId && p.isCompleted
   );
-  const isLocked = challenge && !(challenge as any).isUnlocked;
+  // For authenticated users, use isUnlocked from all-with-status endpoint
+  // For non-authenticated users, assume challenges are unlocked (they can see the modal but can't upload)
+  const isLocked = user && challenge ? !(challenge as any).isUnlocked : false;
 
   // Reset state when modal opens/closes
   useEffect(() => {
@@ -274,6 +360,31 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       queryClient.invalidateQueries({ queryKey: ['/api/photos'] });
       queryClient.invalidateQueries({ queryKey: ['/api/user/quest-progress'] });
       queryClient.invalidateQueries({ queryKey: ['/api/quest-challenges'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/quest-challenges/all-with-status'] });
+      
+      // Re-fetch challenge data to get updated status
+      setTimeout(() => {
+        if (challengeId && isOpen) {
+          const fetchUpdatedData = async () => {
+            try {
+              const token = localStorage.getItem('auth_token');
+              const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+              if (token) headers.Authorization = `Bearer ${token}`;
+              
+              const endpoint = user ? '/api/quest-challenges/all-with-status' : '/api/quest-challenges';
+              const response = await fetch(endpoint, { headers, credentials: 'include' });
+              if (response.ok) {
+                const data = await response.json();
+                const foundChallenge = data.find((c: any) => c.id === challengeId);
+                if (foundChallenge) setChallenge(foundChallenge);
+              }
+            } catch (err) {
+              console.error('Failed to refresh challenge data:', err);
+            }
+          };
+          fetchUpdatedData();
+        }
+      }, 1000);
     },
     onError: (error: Error) => {
       setUploadStage('error');
@@ -286,11 +397,11 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   });
 
   // Get challenge icon
-  const getQuestIcon = (title: string) => {
-    if (title?.includes('Ano') || title?.includes('polibek')) return Camera;
-    if (title?.includes('prstýnek')) return Trophy;
-    if (title?.includes('tanec')) return Users;
-    if (title?.includes('hostů') || title?.includes('Skupin')) return Users;
+  const getQuestIcon = (title: string = '') => {
+    if (title.includes('Ano') || title.includes('polibek')) return Camera;
+    if (title.includes('prstýnek')) return Trophy;
+    if (title.includes('tanec')) return Users;
+    if (title.includes('hostů') || title.includes('Skupin')) return Users;
     return Camera;
   };
 
@@ -311,6 +422,33 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           </DialogHeader>
           <div className="flex items-center justify-center p-8">
             <div className="w-8 h-8 border-4 border-romantic/20 border-t-romantic rounded-full animate-spin"></div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  // Render error state
+  if (error && !challengeLoading) {
+    return (
+      <Dialog open={isOpen} onOpenChange={handleClose}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Chyba při načítání</DialogTitle>
+            <DialogDescription>Nepodařilo se načíst data výzvy.</DialogDescription>
+          </DialogHeader>
+          <div className="text-center py-8">
+            <AlertCircle className="mx-auto text-red-500 mb-4" size={48} />
+            <h3 className="text-lg font-semibold text-charcoal mb-2">Něco se pokazilo</h3>
+            <p className="text-charcoal/70 mb-4">{error?.message || 'Chyba při načítání výzvy'}</p>
+            <GlassButton 
+              onClick={() => window.location.reload()}
+              className="bg-blue-500 hover:bg-blue-600 text-white"
+              data-testid="button-retry"
+            >
+              <RefreshCw size={16} className="mr-2" />
+              Zkusit znovu
+            </GlassButton>
           </div>
         </DialogContent>
       </Dialog>
@@ -341,7 +479,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
             <Lock className="text-white" size={24} />
           ) : (
             (() => {
-              const Icon = getQuestIcon(challenge.title);
+              const Icon = getQuestIcon(challenge?.title);
               return <Icon className="text-white" size={24} />;
             })()
           )}
@@ -349,10 +487,10 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
 
         <div className="flex-1 min-w-0">
           <h2 className="text-xl md:text-2xl font-display font-bold text-charcoal mb-2 line-clamp-2">
-            {challenge.title}
+            {challenge?.title || 'Načítání...'}
           </h2>
           <p className="text-charcoal/70 text-sm md:text-base mb-3 line-clamp-3">
-            {challenge.description}
+            {challenge?.description || 'Načítání popisu...'}
           </p>
 
           <div className="flex items-center gap-3 flex-wrap">
@@ -368,7 +506,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
 
             <div className="flex items-center gap-1 text-romantic font-semibold text-sm">
               <Award size={16} />
-              <span>+{challenge.points} bodů</span>
+              <span>+{challenge?.points || 0} bodů</span>
             </div>
           </div>
         </div>
@@ -381,19 +519,19 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           <h4 className="font-semibold text-blue-900">Co potřebujeme na fotce</h4>
         </div>
         <div className="space-y-2 text-sm text-blue-800">
-          {challenge.title.includes('Ano') || challenge.title.includes('polibek') ? (
+          {(challenge?.title || '').includes('Ano') || (challenge?.title || '').includes('polibek') ? (
             <>
               <p><strong>📸 Zachyťte:</strong> Okamžik "Ano" nebo první novomanželský polibek</p>
               <p><strong>👰🤵 Kdo:</strong> Novomanželé během svatebního obřadu</p>
               <p><strong>💡 Tip:</strong> Soustřeďte se na emoce a důležité okamžiky</p>
             </>
-          ) : challenge.title.includes('prstýnek') || challenge.title.includes('ruce') ? (
+          ) : (challenge?.title || '').includes('prstýnek') || (challenge?.title || '').includes('ruce') ? (
             <>
               <p><strong>📸 Zachyťte:</strong> Detail snubních prstenů nebo rukou s prsteny</p>
               <p><strong>👐 Focus:</strong> Ruce novomanželů s viditelnými prsteny</p>
               <p><strong>💡 Tip:</strong> Fotka musí být ostrá a detailní</p>
             </>
-          ) : challenge.title.includes('tanec') ? (
+          ) : (challenge?.title || '').includes('tanec') ? (
             <>
               <p><strong>📸 Zachyťte:</strong> Tanec na svatbě</p>
               <p><strong>💃🕺 Kdo:</strong> Novomanželé nebo svatební hosté při tanci</p>
@@ -450,7 +588,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
               )}
               <div className="flex items-center justify-center gap-2 bg-emerald-200 text-emerald-800 px-4 py-2 rounded-full">
                 <Star className="text-amber-500" size={20} fill="currentColor" />
-                <span className="font-semibold">+{challenge.points} bodů získáno!</span>
+                <span className="font-semibold">+{challenge?.points || 0} bodů získáno!</span>
               </div>
             </div>
           ) : (
