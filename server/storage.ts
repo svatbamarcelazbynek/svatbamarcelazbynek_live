@@ -814,8 +814,8 @@ export class MemStorage implements IStorage {
         }
       } else {
         // Fallback: unlock based on order
-        isUnlocked = challenge.unlockOrder <= 5;re always unlocked, others unlock progressively
-        isUnlocked = index < 3;
+        // First 5 are always unlocked, others unlock progressively
+        isUnlocked = challenge.unlockOrder <= 5;
         if (!isUnlocked) {
           unlockRequirement = 'Čeká na harmonogram odemčení';
         }
