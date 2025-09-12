@@ -19,6 +19,7 @@ interface AuthContextType {
   error: string | null;
   clearError: () => void;
   handleAuthError: () => void;
+  refreshUserData: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -90,14 +91,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const handleAuthError = () => {
     // Clear invalid token and redirect to home
     localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
     setUser(null);
     setToken(null);
     setError('Vaše relace vypršela. Přihlaste se znovu.');
+    // Clear error after 5 seconds
+    setTimeout(() => setError(null), 5000);
+  };
+
+  const refreshUserData = async () => {
+    if (!token) return;
+
+    try {
+      const response = await fetch('/api/auth/me', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+        localStorage.setItem('auth_user', JSON.stringify(userData));
+      } else if (response.status === 401) {
+        handleAuthError();
+      }
+    } catch (error) {
+      console.error('Error refreshing user data:', error);
+    }
   };
 
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoading, isLoggingOut, error, clearError, handleAuthError }}>
+    <AuthContext.Provider value={{ user, token, login, logout, isLoading, isLoggingOut, error, clearError, handleAuthError, refreshUserData }}>
       {children}
     </AuthContext.Provider>
   );

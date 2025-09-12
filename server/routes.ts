@@ -47,6 +47,35 @@ const getRateLimitIdentifier = (req: any): { identifier: string; userType: 'auth
       identifier: `auth_${req.user.id}`,
       userType: 'authenticated'
     };
+
+
+// Get current user data
+app.get('/api/auth/me', authenticateUser, async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ message: "Uživatel není přihlášen" });
+    }
+
+    // Get fresh user data from database
+    const user = await storage.getAuthUserById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: "Uživatel nebyl nalezen" });
+    }
+
+    res.json({
+      id: user.id,
+      email: user.email || '',
+      firstName: user.firstName || undefined,
+      lastName: user.lastName || undefined,
+      profileImageUrl: user.profileImageUrl || undefined,
+      isAdmin: user.isAdmin || false,
+    });
+  } catch (error) {
+    console.error('Error getting current user:', error);
+    res.status(500).json({ message: "Chyba při načítání uživatelských dat" });
+  }
+});
+
   } else {
     return {
       identifier: generateUnauthenticatedIdentifier(req),
