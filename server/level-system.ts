@@ -129,7 +129,12 @@ export class LevelSystem {
     const currentLevel = this.calculateLevel(currentExperience);
     const nextLevelReq = LEVEL_REQUIREMENTS.find(req => req.level > currentLevel.level);
 
-    return nextLevelReq ? nextLevelReq.experienceRequired - currentExperience : 0;
+    if (!nextLevelReq) {
+      return 0; // Max level reached
+    }
+
+    // Return XP needed to reach next level
+    return nextLevelReq.experienceRequired - currentExperience;
   }
 
   async getLevelLeaderboard(): Promise<UserLevel[]> {

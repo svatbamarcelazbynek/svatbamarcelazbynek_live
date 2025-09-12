@@ -222,9 +222,18 @@ export default function Profile() {
 
   // Memoized calculations to avoid re-computation
   const { experienceProgress, unlockedAchievements, lockedAchievements } = useMemo(() => {
-    const progress = userLevel?.experienceToNext && userLevel?.experience
-      ? (userLevel.experience / userLevel.experienceToNext) * 100
-      : 0;
+    // Calculate progress based on current level requirements
+    let progress = 0;
+    if (userLevel?.level && userLevel?.experience !== undefined && userLevel?.experienceToNext !== undefined) {
+      const currentLevelXP = userLevel.level === 1 ? 0 : 100; // Level 1 starts at 0, level 2 at 100, etc.
+      const nextLevelXP = userLevel.experience + userLevel.experienceToNext;
+      const currentProgress = userLevel.experience - currentLevelXP;
+      const levelRange = nextLevelXP - currentLevelXP;
+      
+      if (levelRange > 0) {
+        progress = Math.max(0, Math.min(100, (currentProgress / levelRange) * 100));
+      }
+    }
 
     const unlockedIds = Array.isArray(userAchievements)
       ? userAchievements.map((ua: any) => ua.achievementId).filter(Boolean)
