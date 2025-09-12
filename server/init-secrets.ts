@@ -70,11 +70,16 @@ export async function initializeSecrets(): Promise<boolean> {
 
   const missingRequired: RequiredSecret[] = [];
   const missingOptional: RequiredSecret[] = [];
+  const missingRequiredAutoGenerable: RequiredSecret[] = [];
 
   for (const secret of REQUIRED_SECRETS) {
     if (!process.env[secret.key]) {
       if (secret.required) {
-        missingRequired.push(secret);
+        if (secret.generateDefault) {
+          missingRequiredAutoGenerable.push(secret);
+        } else {
+          missingRequired.push(secret);
+        }
       } else {
         missingOptional.push(secret);
       }
@@ -91,6 +96,25 @@ export async function initializeSecrets(): Promise<boolean> {
     if (!process.env.NODE_ENV) {
       process.env.NODE_ENV = 'development';
       console.log("✅ NODE_ENV nastaveno na 'development'");
+    }
+  }
+
+  // Auto-generate missing required secrets that have generateDefault functions
+  if (missingRequiredAutoGenerable.length > 0) {
+    console.log("\n🔧 Generuji chybějící povinné SECRETS...");
+
+    for (const secret of missingRequiredAutoGenerable) {
+      if (secret.generateDefault) {
+        const defaultValue = secret.generateDefault();
+        process.env[secret.key] = defaultValue;
+
+        console.log(`✅ ${secret.key}: vygenerováno`);
+
+        // Special handling for certain secrets
+        if (secret.key === 'JWT_SECRET') {
+          console.log(`🔐 JWT_SECRET automaticky vygenerován (${defaultValue.length} znaků)`);
+        }
+      }
     }
   }
 
@@ -134,7 +158,7 @@ export async function initializeSecrets(): Promise<boolean> {
     return false;
   }
 
-  // Automaticky vygeneruj volitelné SECRETS
+  // Auto-generate missing optional secrets that have generateDefault functions
   if (missingOptional.length > 0) {
     console.log("\n🔧 Generuji chybějící volitelné SECRETS...");
 
@@ -145,7 +169,7 @@ export async function initializeSecrets(): Promise<boolean> {
 
         console.log(`✅ ${secret.key}: vygenerováno`);
 
-        // Uložit do .env pro persistence (volitelné)
+        // Special handling for certain secrets
         if (secret.key === 'ADMIN_PASSWORD') {
           console.log(`🔑 Vygenerované admin heslo: ${defaultValue}`);
           console.log("💾 Doporučujeme si heslo uložit nebo změnit v Secrets");

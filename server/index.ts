@@ -3,7 +3,6 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { initializeDefaultChallenges } from "./init-challenges";
 import { initializeDefaultMiniGames } from "./init-mini-games";
-import { authenticateUser as authenticateToken } from "./middleware/auth";
 import { testDatabaseConnection, dbName, startDatabaseHealthMonitoring, gracefulDatabaseShutdown, getDatabaseStatus, switchToFallbackDatabase } from "./db";
 import { initializeDatabase } from "./init-database";
 import { initializeSecrets } from "./init-secrets";
