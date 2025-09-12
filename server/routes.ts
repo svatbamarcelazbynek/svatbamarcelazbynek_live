@@ -47,35 +47,6 @@ const getRateLimitIdentifier = (req: any): { identifier: string; userType: 'auth
       identifier: `auth_${req.user.id}`,
       userType: 'authenticated'
     };
-
-
-// Get current user data
-app.get('/api/auth/me', authenticateUser, async (req: AuthRequest, res: Response) => {
-  try {
-    if (!req.user) {
-      return res.status(401).json({ message: "Uživatel není přihlášen" });
-    }
-
-    // Get fresh user data from database
-    const user = await storage.getAuthUserById(req.user.id);
-    if (!user) {
-      return res.status(404).json({ message: "Uživatel nebyl nalezen" });
-    }
-
-    res.json({
-      id: user.id,
-      email: user.email || '',
-      firstName: user.firstName || undefined,
-      lastName: user.lastName || undefined,
-      profileImageUrl: user.profileImageUrl || undefined,
-      isAdmin: user.isAdmin || false,
-    });
-  } catch (error) {
-    console.error('Error getting current user:', error);
-    res.status(500).json({ message: "Chyba při načítání uživatelských dat" });
-  }
-});
-
   } else {
     return {
       identifier: generateUnauthenticatedIdentifier(req),
@@ -1677,47 +1648,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Admin: Mass control challenges
-  app.post("/api/admin/challenges/mass-activate", requireAdmin, async (req: AuthRequest, res) => {
+  app.post("/api/admin/challenges/mass-unlock", requireAdmin, async (req: AuthRequest, res) => {
     try {
       const challenges = await storage.getQuestChallenges();
-      let activatedCount = 0;
+      let unlockedCount = 0;
 
       for (const challenge of challenges) {
         if (!challenge.isActive) {
           await storage.updateQuestChallenge(challenge.id, { ...challenge, isActive: true });
-          activatedCount++;
+          unlockedCount++;
         }
       }
 
       res.json({ 
-        message: `Aktivováno ${activatedCount} výzev`,
-        activated: activatedCount
+        message: `Odemčeno ${unlockedCount} výzev`,
+        unlocked: unlockedCount
       });
     } catch (error) {
-      console.error("Mass activate error:", error);
-      res.status(500).json({ message: "Chyba při aktivaci výzev" });
+      console.error("Mass unlock error:", error);
+      res.status(500).json({ message: "Chyba při odemykání výzev" });
     }
   });
 
-  app.post("/api/admin/challenges/mass-deactivate", requireAdmin, async (req: AuthRequest, res) => {
+  app.post("/api/admin/challenges/mass-lock", requireAdmin, async (req: AuthRequest, res) => {
     try {
       const challenges = await storage.getQuestChallenges();
-      let deactivatedCount = 0;
+      let lockedCount = 0;
 
       for (const challenge of challenges) {
         if (challenge.isActive) {
           await storage.updateQuestChallenge(challenge.id, { ...challenge, isActive: false });
-          deactivatedCount++;
+          lockedCount++;
         }
       }
 
       res.json({ 
-        message: `Deaktivováno ${deactivatedCount} výzev`,
-        deactivated: deactivatedCount
+        message: `Zamčeno ${lockedCount} výzev`,
+        locked: lockedCount
       });
     } catch (error) {
-      console.error("Mass deactivate error:", error);
-      res.status(500).json({ message: "Chyba při deaktivaci výzev" });
+      console.error("Mass lock error:", error);
+      res.status(500).json({ message: "Chyba při zamykání výzev" });
     }
   });
 
