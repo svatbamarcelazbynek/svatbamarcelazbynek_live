@@ -682,6 +682,7 @@ export default function PhotoGallery() {
                           variant="outline"
                           size="md"
                           onClick={handleCameraCapture}
+                          data-testid="button-camera-capture"
                         >
                           <Camera size={16} />
                           <span>Vyfotit</span>
@@ -691,6 +692,7 @@ export default function PhotoGallery() {
                           variant="outline"
                           size="md"
                           onClick={handleFilePickerOpen}
+                          data-testid="button-file-picker"
                         >
                           <Upload size={16} />
                           <span>Vybrat</span>
@@ -703,6 +705,7 @@ export default function PhotoGallery() {
                         ref={fileInputRef}
                         onChange={handleFileSelect}
                         className="hidden"
+                        data-testid="input-file-upload"
                       />
                     </div>
                   </div>
@@ -717,6 +720,7 @@ export default function PhotoGallery() {
                     variant="primary"
                     size="lg"
                     className="w-full"
+                    data-testid="button-upload-photo"
                   >
                     {uploadPhotoMutation.isPending ? (
                       <div className="flex items-center space-x-2">

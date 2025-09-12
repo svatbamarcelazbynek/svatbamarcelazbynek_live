@@ -1,6 +1,6 @@
 import React from 'react';
 import { Router, Route, Switch } from 'wouter';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/auth-context';
 import { Toaster } from './components/ui/toaster';
 import { TooltipProvider } from './components/ui/tooltip';
@@ -19,20 +19,7 @@ import LeaderboardsPage from './pages/leaderboards';
 import NotFoundPage from './pages/not-found';
 import VerificationDemoPage from './pages/verification-demo';
 import { ErrorBoundary } from './components/ui/error-boundary';
-
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60 * 1000, // 5 minutes
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-    mutations: {
-      retry: 1,
-    },
-  },
-});
+import { queryClient } from './lib/queryClient';
 
 function App() {
   // Aktivovat real-time notifikace

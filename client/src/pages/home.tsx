@@ -28,7 +28,7 @@ export default function Home() {
           </div>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            <Link href="/photo-quest" className="group block touch-manipulation">
+            <Link href="/photo-quest" className="group block touch-manipulation" data-testid="link-photo-quest">
               <div className="relative bg-white/20 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1 border border-white/20 hover:border-white/30">
                 <div className="w-16 h-16 bg-gradient-to-br from-romantic to-love rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
                   <Camera className="text-white" size={24} />
@@ -47,7 +47,7 @@ export default function Home() {
               </div>
             </Link>
             
-            <Link href="/gallery" className="group block touch-manipulation">
+            <Link href="/gallery" className="group block touch-manipulation" data-testid="link-gallery">
               <div className="relative bg-white/20 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1 border border-white/20 hover:border-white/30">
                 <div className="w-16 h-16 bg-gradient-to-br from-gold to-yellow-400 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
                   <Heart className="text-white" size={24} />
@@ -66,7 +66,7 @@ export default function Home() {
               </div>
             </Link>
             
-            <Link href="/details" className="group block touch-manipulation">
+            <Link href="/details" className="group block touch-manipulation" data-testid="link-details">
               <div className="relative bg-white/20 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1 border border-white/20 hover:border-white/30">
                 <div className="w-16 h-16 bg-gradient-to-br from-sage to-green-400 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
                   <MapPin className="text-white" size={24} />
@@ -99,9 +99,9 @@ export default function Home() {
             </div>
             
             <div className="flex justify-center space-x-6 mb-8">
-              <a href="#photo-quest" className="text-charcoal hover:text-romantic transition-colors">Photo Quest</a>
-              <a href="#gallery" className="text-charcoal hover:text-romantic transition-colors">Galerie</a>
-              <a href="#details" className="text-charcoal hover:text-romantic transition-colors">Detaily</a>
+              <a href="#photo-quest" className="text-charcoal hover:text-romantic transition-colors" data-testid="footer-link-photo-quest">Photo Quest</a>
+              <a href="#gallery" className="text-charcoal hover:text-romantic transition-colors" data-testid="footer-link-gallery">Galerie</a>
+              <a href="#details" className="text-charcoal hover:text-romantic transition-colors" data-testid="footer-link-details">Detaily</a>
             </div>
             
             <div className="border-t border-gold/20 pt-8">

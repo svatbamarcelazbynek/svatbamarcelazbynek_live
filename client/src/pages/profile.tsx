@@ -281,7 +281,7 @@ export default function Profile() {
               {achievementsError && `Achievementy: ${achievementsError.message}`}<br/>
               {streaksError && `Série: ${streaksError.message}`}
             </p>
-            <Button onClick={() => window.location.reload()}>
+            <Button onClick={() => window.location.reload()} data-testid="button-retry-profile">
               Zkusit znovu
             </Button>
           </div>
@@ -353,16 +353,16 @@ export default function Profile() {
 
         {/* Gamification Tabs */}
         <Tabs defaultValue="achievements" className="space-y-8">
-          <TabsList className="grid w-full grid-cols-3 bg-white/50 backdrop-blur-sm">
-            <TabsTrigger value="achievements" className="flex items-center gap-2">
+          <TabsList className="grid w-full grid-cols-3 bg-white/50 backdrop-blur-sm" data-testid="profile-tabs">
+            <TabsTrigger value="achievements" className="flex items-center gap-2" data-testid="tab-achievements">
               <Trophy size={16} />
               Achievementy
             </TabsTrigger>
-            <TabsTrigger value="streaks" className="flex items-center gap-2">
+            <TabsTrigger value="streaks" className="flex items-center gap-2" data-testid="tab-streaks">
               <TrendingUp size={16} />
               Denní série
             </TabsTrigger>
-            <TabsTrigger value="stats" className="flex items-center gap-1 text-xs">
+            <TabsTrigger value="stats" className="flex items-center gap-1 text-xs" data-testid="tab-stats">
               <Target size={14} />
               Statistiky
             </TabsTrigger>
@@ -381,7 +381,7 @@ export default function Profile() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {unlockedAchievements.map((achievement: any) => (
-                    <div key={achievement.id} className="flex items-center gap-4 p-4 bg-gradient-to-r from-gold/10 to-yellow-400/10 rounded-lg border border-gold/20">
+                    <div key={achievement.id} className="flex items-center gap-4 p-4 bg-gradient-to-r from-gold/10 to-yellow-400/10 rounded-lg border border-gold/20" data-testid={`achievement-unlocked-${achievement.id}`}>
                       <span className="text-2xl">{achievement.icon || "🏆"}</span>
                       <div className="flex-1">
                         <h4 className="font-medium text-charcoal">{achievement.title || "Neznámý achievement"}</h4>
@@ -423,7 +423,7 @@ export default function Profile() {
                     </div>
                   ) : (
                     lockedAchievements.slice(0, 8).map((achievement: any) => (
-                      <div key={achievement.id} className="flex items-center gap-4 p-4 bg-white/50 rounded-lg border border-white/30 opacity-70">
+                      <div key={achievement.id} className="flex items-center gap-4 p-4 bg-white/50 rounded-lg border border-white/30 opacity-70" data-testid={`achievement-locked-${achievement.id}`}>
                         <span className="text-2xl grayscale">{achievement.icon || "🏆"}</span>
                         <div className="flex-1">
                           <h4 className="font-medium text-charcoal">{achievement.title || "Neznámý achievement"}</h4>
