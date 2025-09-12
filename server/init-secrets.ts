@@ -30,8 +30,9 @@ const REQUIRED_SECRETS: RequiredSecret[] = [
   },
   {
     key: 'JWT_SECRET',
-    description: 'Tajný klíč pro JWT tokeny',
-    required: false,
+    description: 'Kryptograficky bezpečný tajný klíč pro JWT tokeny (min. 32 znaků)',
+    required: true,
+    example: 'abc123...(náhodný 64+ znakový řetězec)',
     generateDefault: () => generateRandomString(64)
   }
 ];
@@ -153,12 +154,20 @@ export async function initializeSecrets(): Promise<boolean> {
     }
   }
 
-  // Automaticky vygeneruj JWT_SECRET pokud chybí
-  if (!process.env.JWT_SECRET) {
-    const crypto = await import('crypto');
-    const generatedSecret = crypto.randomBytes(64).toString('hex');
-    process.env.JWT_SECRET = generatedSecret;
-    console.log("🔐 JWT_SECRET automaticky vygenerován (doporučuji nastavit v Secrets)");
+  // Ověř JWT konfiguraci po nastavení všech SECRETS
+  try {
+    const { verifyJwtConfiguration } = await import('./utils/jwt');
+    const jwtValidation = verifyJwtConfiguration();
+    
+    if (!jwtValidation.isValid) {
+      console.error("🚨 JWT konfigurace je neplatná:", jwtValidation.error);
+      console.log("💡 Zkontrolujte, že JWT_SECRET má alespoň 32 znaků a je kryptograficky bezpečný");
+      return false;
+    }
+    
+    console.log("🔐 JWT konfigurace je bezpečná a funkční");
+  } catch (error) {
+    console.error("⚠️ Nelze ověřit JWT konfiguraci:", error);
   }
 
   console.log("✅ Všechny potřebné SECRETS jsou nastaveny");
