@@ -43,7 +43,7 @@ function createNeonPool(url: string): Pool {
     
     // Additional stability settings
     keepAlive: false, // Disable keep-alive to prevent timeouts
-    ssl: { rejectUnauthorized: false }
+    ssl: true // Enable secure TLS with certificate verification
   });
 }
 
@@ -54,7 +54,7 @@ function createNodePool(url: string, ssl = false): InstanceType<typeof NodePool>
     min: 1,
     idleTimeoutMillis: 60000,
     connectionTimeoutMillis: 5000,
-    ssl: ssl ? { rejectUnauthorized: false } : false
+    ssl: ssl ? true : false // Enable secure TLS with proper certificate verification
   });
 }
 

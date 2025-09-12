@@ -228,13 +228,13 @@ export default function MiniGames() {
           </p>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/photo-quest">
-              <GlassButton variant="outline" size="lg">
+            <Link href="/photo-quest" data-testid="link-back-photo-quest">
+              <GlassButton variant="outline" size="lg" data-testid="button-back-photo-quest">
                 Zpět na Photo Quest
               </GlassButton>
             </Link>
-            <Link href="/gallery">
-              <GlassButton variant="primary" size="lg">
+            <Link href="/gallery" data-testid="link-view-gallery-cta">
+              <GlassButton variant="primary" size="lg" data-testid="button-view-gallery-cta">
                 Zobrazit galerii
               </GlassButton>
             </Link>

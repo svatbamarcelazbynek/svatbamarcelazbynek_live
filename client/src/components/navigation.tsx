@@ -461,6 +461,7 @@ export default function Navigation({}: NavigationProps = {}) {
                           }`}
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.95 }}
+                          data-testid={`mobile-nav-section-${section.id}`}
                         >
                           <Icon size={16} />
                           <span>{section.title}</span>
@@ -485,6 +486,7 @@ export default function Navigation({}: NavigationProps = {}) {
                           }`}
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.95 }}
+                          data-testid={`desktop-nav-section-${section.id}`}
                         >
                           <Icon size={16} />
                           <span>{section.title}</span>

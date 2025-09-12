@@ -304,22 +304,22 @@ export default function PhotoQuest() {
               </p>
 
               {/* Progress Overview */}
-              <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-6 max-w-2xl mx-auto border border-white/30 shadow-lg">
+              <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-6 max-w-2xl mx-auto border border-white/30 shadow-lg" data-testid="progress-overview">
                 <div className="flex items-center justify-between mb-4">
                   <span className="text-charcoal font-medium">Celkový pokrok</span>
                   <span className="text-romantic font-bold">{Math.round(completionRate)}%</span>
                 </div>
-                <Progress value={completionRate} className="h-3 mb-4" />
+                <Progress value={completionRate} className="h-3 mb-4" data-testid="progress-bar" />
                 <div className="grid grid-cols-3 gap-4 text-center">
-                  <div>
+                  <div data-testid="stat-completed">
                     <div className="text-2xl font-bold text-romantic">{completedChallenges.length}</div>
                     <div className="text-xs text-charcoal/60">Splněno</div>
                   </div>
-                  <div>
+                  <div data-testid="stat-available">
                     <div className="text-2xl font-bold text-love">{availableChallenges.length}</div>
                     <div className="text-xs text-charcoal/60">Dostupné</div>
                   </div>
-                  <div>
+                  <div data-testid="stat-locked">
                     <div className="text-2xl font-bold text-charcoal/50">{lockedChallenges.length}</div>
                     <div className="text-xs text-charcoal/60">Uzamčené</div>
                   </div>
