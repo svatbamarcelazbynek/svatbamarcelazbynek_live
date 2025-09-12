@@ -340,7 +340,7 @@ export default function PhotoQuest() {
               <div className="w-10 h-10 bg-gradient-to-br from-romantic to-love rounded-xl flex items-center justify-center">
                 <Camera className="text-white" size={20} />
               </div>
-              Aktivní výzvy
+              Odemčené výzvy
             </h2>
             
             <div className="grid gap-6">
@@ -385,7 +385,7 @@ export default function PhotoQuest() {
                                   ? 'bg-romantic/10 text-romantic border-romantic/20' 
                                   : 'bg-charcoal/10 text-charcoal/60 border-charcoal/20'
                               }`}>
-                                {challenge.isActive ? 'Aktivní' : 'Neaktivní'}
+                                {challenge.isActive ? 'Odemčeno' : 'Zamčeno'}
                               </div>
                             </div>
                           </div>
