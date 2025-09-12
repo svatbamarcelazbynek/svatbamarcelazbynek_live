@@ -381,18 +381,18 @@ function AdminPageContent() {
 
   // Game control handlers
   const handleActivateAllChallenges = () => {
-    massControlMutation.mutate({ action: "activate" });
+    massControlMutation.mutate({ action: "unlock" });
   };
 
   const handleDeactivateAllChallenges = () => {
-    massControlMutation.mutate({ action: "deactivate" });
+    massControlMutation.mutate({ action: "lock" });
   };
 
   const handleToggleChallengesByPoints = (points: number) => {
     const targetChallenges = challenges.filter(c => points === 15 ? c.points <= 15 : c.points === points);
     const allActive = targetChallenges.every(c => c.isActive);
     massControlMutation.mutate({
-      action: allActive ? "deactivate-by-points" : "activate-by-points",
+      action: allActive ? "lock-by-points" : "unlock-by-points",
       data: { points }
     });
   };
@@ -482,7 +482,7 @@ function AdminPageContent() {
           transition={{ duration: 0.6 }}
         >
           {[
-            { key: 'challenges', icon: Trophy, title: 'Výzvy', value: `${stats.activeChallenges}/${stats.totalChallenges}`, subtitle: 'aktivní/celkem', color: 'text-blue-600' },
+            { key: 'challenges', icon: Trophy, title: 'Výzvy', value: `${stats.activeChallenges}/${stats.totalChallenges}`, subtitle: 'odemčené/celkem', color: 'text-blue-600' },
             { key: 'photos', icon: Camera, title: 'Fotky', value: `${stats.verifiedPhotos}/${stats.totalPhotos}`, subtitle: 'ověřené/celkem', color: 'text-green-600' },
             { key: 'likes', icon: Heart, title: 'Srdíčka', value: stats.totalLikes, subtitle: 'celkem', color: 'text-red-600' },
             { key: 'users', icon: Users, title: 'Uživatelé', value: stats.uniqueUploaders, subtitle: 'aktivní', color: 'text-purple-600' }
@@ -697,9 +697,9 @@ function AdminPageContent() {
                           render={({ field }) => (
                             <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
                               <div className="space-y-0.5">
-                                <FormLabel className="text-base">Aktivní</FormLabel>
+                                <FormLabel className="text-base">Odemčeno</FormLabel>
                                 <FormDescription>
-                                  Výzva je viditelná pro uživatele
+                                  Výzva je dostupná pro uživatele
                                 </FormDescription>
                               </div>
                               <FormControl>
@@ -805,7 +805,7 @@ function AdminPageContent() {
                               </TableCell>
                               <TableCell>
                                 <Badge variant={challenge.isActive ? "default" : "secondary"}>
-                                  {challenge.isActive ? "Aktivní" : "Neaktivní"}
+                                  {challenge.isActive ? "Odemčeno" : "Zamčeno"}
                                 </Badge>
                               </TableCell>
                               <TableCell>
@@ -1195,20 +1195,20 @@ function AdminPageContent() {
                       onClick={handleActivateAllChallenges}
                       disabled={massControlMutation.isPending}
                       className="flex-1"
-                      data-testid="button-activate-all"
+                      data-testid="button-unlock-all"
                     >
                       <CheckCircle className="h-4 w-4 mr-2" />
-                      Aktivovat vše
+                      Odemknout vše
                     </Button>
                     <Button
                       onClick={handleDeactivateAllChallenges}
                       disabled={massControlMutation.isPending}
                       variant="outline"
                       className="flex-1"
-                      data-testid="button-deactivate-all"
+                      data-testid="button-lock-all"
                     >
                       <XCircle className="h-4 w-4 mr-2" />
-                      Deaktivovat vše
+                      Zamknout vše
                     </Button>
                   </div>
 
@@ -1261,7 +1261,7 @@ function AdminPageContent() {
                       <div className="text-lg font-bold text-green-600">
                         {challenges.filter((c: QuestChallenge) => c.isActive).length}
                       </div>
-                      <div className="text-green-700">Aktivních výzev</div>
+                      <div className="text-green-700">Odemčených výzev</div>
                     </div>
                     <div className="text-center p-3 bg-blue-50 rounded-lg">
                       <div className="text-lg font-bold text-blue-600">
