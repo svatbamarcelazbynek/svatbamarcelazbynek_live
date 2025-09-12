@@ -1,6 +1,7 @@
+
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
-import { Camera, Trophy, Users, Crown, CheckCircle, Lock, Star } from "lucide-react";
+import { Camera, Trophy, Users, Crown, CheckCircle, Lock, Star, MapPin, Heart, Gift, Music } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useLocation } from "wouter";
@@ -228,10 +229,11 @@ export default function PhotoQuest() {
   });
 
   const getQuestIcon = (title: string) => {
-    if (title.includes('Ano') || title.includes('polibek')) return Camera;
-    if (title.includes('prstýnek')) return Trophy;
-    if (title.includes('tanec')) return Users;
+    if (title.includes('Ano') || title.includes('polibek')) return Heart;
+    if (title.includes('prstýnek')) return Gift;
+    if (title.includes('tanec')) return Music;
     if (title.includes('hostů') || title.includes('Skupin')) return Users;
+    if (title.includes('místo') || title.includes('venue')) return MapPin;
     return Camera;
   };
 
@@ -243,9 +245,9 @@ export default function PhotoQuest() {
   // Helper function to handle quest click
   const handleQuestClick = (questId: string, isUnlocked: boolean) => {
     if (isUnlocked) {
+      // Prevent any URL changes when opening modal
       setSelectedChallengeId(questId);
       setIsModalOpen(true);
-      // Modal works as overlay without URL change
     }
   };
   
@@ -253,13 +255,15 @@ export default function PhotoQuest() {
   const handleModalClose = () => {
     setIsModalOpen(false);
     setSelectedChallengeId(null);
-    // Modal closes as overlay without URL change
   };
 
   if (challengesLoading || progressLoading || photosLoading) {
     return (
-      <div className="flex items-center justify-center p-12">
-        <div className="w-8 h-8 border-4 border-romantic/20 border-t-romantic rounded-full animate-spin"></div>
+      <div className="min-h-screen bg-gradient-to-br from-cream via-blush to-romantic/10 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-romantic/20 border-t-romantic rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-charcoal/60 text-lg">Načítám fotografické výzvy...</p>
+        </div>
       </div>
     );
   }
@@ -273,281 +277,350 @@ export default function PhotoQuest() {
     !isQuestCompleted(challenge.id) && (challenge as any).isUnlocked === false
   );
 
+  const completionRate = challenges.length > 0 ? (completedChallenges.length / challenges.length) * 100 : 0;
+
   return (
-    <section className="min-h-screen bg-gradient-to-br from-cream via-blush to-romantic/10">
-      {/* Wedding-style Header */}
-      <div className="relative px-4 sm:px-8 pt-16 pb-8">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col md:flex-row items-center md:items-end gap-6">
-            <div className="w-48 h-48 md:w-60 md:h-60 bg-gradient-to-br from-romantic to-love rounded-3xl shadow-2xl flex items-center justify-center">
-              <Camera className="text-white drop-shadow-lg" size={60} />
-            </div>
-            <div className="flex-1 text-center md:text-left">
-              <p className="text-sm font-bold text-romantic/80 mb-2 tracking-wide">SVATEBNÍ FOTOVÝZVY</p>
-              <h1 className="text-4xl md:text-6xl lg:text-7xl font-display font-bold text-charcoal mb-4 tracking-tight">
+    <div className="min-h-screen bg-gradient-to-br from-cream via-blush to-romantic/10">
+      {/* Modern Hero Header */}
+      <div className="relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-r from-romantic/5 to-love/5"></div>
+        <div className="relative px-4 sm:px-8 pt-20 pb-12">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center mb-8">
+              {/* Icon with modern styling */}
+              <div className="w-24 h-24 bg-gradient-to-br from-romantic via-love to-gold rounded-3xl shadow-2xl flex items-center justify-center mx-auto mb-6 relative">
+                <Camera className="text-white drop-shadow-lg" size={36} />
+                <div className="absolute -top-2 -right-2 w-8 h-8 bg-gold rounded-full flex items-center justify-center">
+                  <span className="text-white text-sm font-bold">{completedChallenges.length}</span>
+                </div>
+              </div>
+              
+              {/* Title with better typography */}
+              <h1 className="text-5xl md:text-7xl font-display font-bold bg-gradient-to-r from-romantic via-love to-gold bg-clip-text text-transparent mb-4 tracking-tight">
                 Photo Quest
               </h1>
-              <p className="text-charcoal/70 text-lg mb-6">
-                {challenges.length} celkem výzev • {availableChallenges.length} k dispozici • {lockedChallenges.length} uzamčeno • {completedChallenges.length} splněno
+              <p className="text-charcoal/70 text-xl mb-8 max-w-2xl mx-auto leading-relaxed">
+                Zachyťte nezapomenutelné okamžiky naší svatby a sbírejte body za splněné fotografické výzvy
               </p>
+
+              {/* Progress Overview */}
+              <div className="bg-white/60 backdrop-blur-sm rounded-2xl p-6 max-w-2xl mx-auto border border-white/30 shadow-lg">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-charcoal font-medium">Celkový pokrok</span>
+                  <span className="text-romantic font-bold">{Math.round(completionRate)}%</span>
+                </div>
+                <Progress value={completionRate} className="h-3 mb-4" />
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div>
+                    <div className="text-2xl font-bold text-romantic">{completedChallenges.length}</div>
+                    <div className="text-xs text-charcoal/60">Splněno</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-love">{availableChallenges.length}</div>
+                    <div className="text-xs text-charcoal/60">Dostupné</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl font-bold text-charcoal/50">{lockedChallenges.length}</div>
+                    <div className="text-xs text-charcoal/60">Uzamčené</div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Challenge List Header */}
-      <div className="px-4 sm:px-8 py-6 max-w-6xl mx-auto">
-        <div className="flex items-center justify-between text-charcoal/60 text-sm font-medium">
-          <div className="flex items-center gap-8">
-            <span>VÝZVA</span>
-          </div>
-          <div className="hidden md:flex items-center gap-8">
-            <span>STATUS</span>
-            <span>BODY</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Quest Challenges */}
-      <div className="space-y-12">
-
-        {/* Available Challenges Grid */}
-        <div className="px-4 sm:px-8 pb-8 max-w-6xl mx-auto">
-          {/* Available Challenges */}
-          <div className="grid gap-4">
-            {availableChallenges.map((challenge, index) => {
-              const Icon = getQuestIcon(challenge.title);
-
-              return (
-                <div
-                  key={challenge.id}
-                  className="group bg-white/80 backdrop-blur-sm rounded-2xl p-4 hover:bg-white/90 hover:shadow-lg transition-all cursor-pointer border border-romantic/20"
-                  onClick={() => handleQuestClick(challenge.id, true)}
-                  data-testid={`challenge-card-${challenge.id}`}
-                >
-                  <div className="flex items-center gap-4">
-                    {/* Challenge Icon */}
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-romantic to-love flex items-center justify-center flex-shrink-0 shadow-md">
-                      <Icon className="text-white" size={20} />
-                    </div>
-
-                    {/* Challenge Info */}
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-charcoal font-display font-semibold text-lg group-hover:text-romantic transition-colors">
-                        {challenge.title}
-                      </h3>
-                      <p className="text-charcoal/60 text-sm mt-1">
-                        {challenge.description}
-                      </p>
-                    </div>
-
-                    {/* Challenge Stats */}
-                    <div className="hidden md:flex items-center gap-6 text-sm">
-                      <div className="text-center">
-                        <div className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          challenge.isActive 
-                            ? 'bg-romantic/20 text-romantic' 
-                            : 'bg-charcoal/20 text-charcoal/60'
-                        }`}>
-                          {challenge.isActive ? 'Aktivní' : 'Neaktivní'}
-                        </div>
-                      </div>
-                      
-                      <div className="text-center">
-                        <div className="text-lg font-bold text-romantic">+{challenge.points}</div>
-                        <div className="text-xs text-charcoal/60">bodů</div>
-                      </div>
-                    </div>
-
-                    {/* Mobile stats */}
-                    <div className="md:hidden text-right">
-                      <div className="text-lg font-bold text-romantic">+{challenge.points}</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Locked Challenges Section */}
-          {lockedChallenges.length > 0 && (
-            <>
-              <div className="py-8">
-                <h3 className="text-charcoal text-2xl font-display font-bold mb-6 flex items-center gap-3">
-                  <Lock className="text-charcoal/60" size={24} />
-                  Uzamčené výzvy
-                </h3>
+      {/* Main Content */}
+      <div className="px-4 sm:px-8 pb-12 max-w-6xl mx-auto">
+        
+        {/* Available Challenges Section */}
+        {availableChallenges.length > 0 && (
+          <div className="mb-12">
+            <h2 className="text-3xl font-display font-bold text-charcoal mb-8 flex items-center gap-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-romantic to-love rounded-xl flex items-center justify-center">
+                <Camera className="text-white" size={20} />
               </div>
-              
-              <div className="grid gap-4 mb-8">
-                {lockedChallenges.map((challenge, index) => {
-                  const Icon = getQuestIcon(challenge.title);
-                  const unlockRequirement = (challenge as any).unlockRequirement || 'Čeká na odemčení';
+              Aktivní výzvy
+            </h2>
+            
+            <div className="grid gap-6">
+              {availableChallenges.map((challenge, index) => {
+                const Icon = getQuestIcon(challenge.title);
 
-                  return (
-                    <div
-                      key={challenge.id}
-                      className="group bg-gray-100/80 backdrop-blur-sm rounded-2xl p-4 border border-charcoal/20 cursor-not-allowed opacity-60"
-                      data-testid={`locked-challenge-${challenge.id}`}
-                    >
-                      <div className="flex items-center gap-4">
-                        {/* Locked Icon */}
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-charcoal/40 to-charcoal/60 flex items-center justify-center flex-shrink-0 shadow-md">
-                          <Lock className="text-white" size={20} />
+                return (
+                  <Card
+                    key={challenge.id}
+                    className="group bg-white/80 backdrop-blur-sm hover:bg-white/95 hover:shadow-xl transition-all duration-300 cursor-pointer border-0 shadow-lg hover:scale-[1.02] overflow-hidden"
+                    onClick={() => handleQuestClick(challenge.id, true)}
+                    data-testid={`challenge-card-${challenge.id}`}
+                  >
+                    <CardContent className="p-6">
+                      <div className="flex items-center gap-6">
+                        {/* Modern Challenge Icon */}
+                        <div className="relative">
+                          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-romantic to-love flex items-center justify-center shadow-lg group-hover:shadow-xl transition-shadow">
+                            <Icon className="text-white" size={24} />
+                          </div>
+                          <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-gold rounded-full flex items-center justify-center shadow-md">
+                            <span className="text-white text-xs font-bold">+{challenge.points}</span>
+                          </div>
                         </div>
 
-                        {/* Challenge Info */}
+                        {/* Challenge Content */}
                         <div className="flex-1 min-w-0">
-                          <h3 className="text-charcoal/70 font-display font-semibold text-lg">
-                            {challenge.title}
-                          </h3>
-                          <p className="text-charcoal/50 text-sm mt-1">
-                            {unlockRequirement}
-                          </p>
-                        </div>
-
-                        {/* Challenge Stats */}
-                        <div className="hidden md:flex items-center gap-6 text-sm">
-                          <div className="text-center">
-                            <div className="px-3 py-1 rounded-full text-xs font-medium bg-charcoal/10 text-charcoal/50">
-                              Uzamčeno
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h3 className="text-xl font-display font-bold text-charcoal group-hover:text-romantic transition-colors mb-2">
+                                {challenge.title}
+                              </h3>
+                              <p className="text-charcoal/70 text-base leading-relaxed">
+                                {challenge.description}
+                              </p>
+                            </div>
+                            
+                            {/* Status Badge */}
+                            <div className="ml-4 flex-shrink-0">
+                              <div className={`px-4 py-2 rounded-full text-sm font-medium border-2 ${
+                                challenge.isActive 
+                                  ? 'bg-romantic/10 text-romantic border-romantic/20' 
+                                  : 'bg-charcoal/10 text-charcoal/60 border-charcoal/20'
+                              }`}>
+                                {challenge.isActive ? 'Aktivní' : 'Neaktivní'}
+                              </div>
                             </div>
                           </div>
-                          
-                          <div className="text-center">
-                            <div className="text-lg font-bold text-charcoal/50">+{challenge.points}</div>
-                            <div className="text-xs text-charcoal/40">bodů</div>
-                          </div>
-                        </div>
-
-                        {/* Mobile stats */}
-                        <div className="md:hidden text-right">
-                          <div className="text-lg font-bold text-charcoal/50">+{challenge.points}</div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
-          {/* Completed Challenges Section */}
-          {completedChallenges.length > 0 && (
-            <>
-              <div className="py-8">
-                <h3 className="text-charcoal text-2xl font-display font-bold mb-6 flex items-center gap-3">
-                  <CheckCircle className="text-romantic" size={24} />
-                  Dokončené výzvy
-                </h3>
+        {/* Completed Challenges Section */}
+        {completedChallenges.length > 0 && (
+          <div className="mb-12">
+            <h2 className="text-3xl font-display font-bold text-charcoal mb-8 flex items-center gap-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-gold to-romantic rounded-xl flex items-center justify-center">
+                <CheckCircle className="text-white" size={20} />
               </div>
-              
-              <div className="grid gap-4">
-                {completedChallenges.map((challenge, index) => {
-                  const Icon = getQuestIcon(challenge.title);
-                  const completedPhoto = completedChallengePhotos.get(challenge.id);
+              Splněné výzvy
+            </h2>
+            
+            <div className="grid gap-6">
+              {completedChallenges.map((challenge, index) => {
+                const Icon = getQuestIcon(challenge.title);
+                const completedPhoto = completedChallengePhotos.get(challenge.id);
 
-                  return (
-                    <div
-                      key={challenge.id}
-                      className="group bg-gradient-to-r from-romantic/20 to-love/20 backdrop-blur-sm rounded-2xl p-4 hover:from-romantic/30 hover:to-love/30 hover:shadow-lg transition-all cursor-pointer border border-romantic/30"
-                      onClick={() => handleQuestClick(challenge.id, true)}
-                      data-testid={`completed-challenge-${challenge.id}`}
-                    >
-                      <div className="flex items-center gap-4">
+                return (
+                  <Card
+                    key={challenge.id}
+                    className="group bg-gradient-to-r from-green-50 to-emerald-50 hover:from-green-100 hover:to-emerald-100 hover:shadow-xl transition-all duration-300 cursor-pointer border border-green-200 shadow-lg overflow-hidden"
+                    onClick={() => handleQuestClick(challenge.id, true)}
+                    data-testid={`completed-challenge-${challenge.id}`}
+                  >
+                    <CardContent className="p-6">
+                      <div className="flex items-center gap-6">
                         {/* Success Icon */}
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-romantic to-love flex items-center justify-center flex-shrink-0 shadow-md">
-                          <CheckCircle className="text-white" size={20} />
-                        </div>
-
-                        {/* Challenge Info */}
-                        <div className="flex-1 min-w-0">
-                          <h3 className="text-charcoal font-display font-semibold text-lg">
-                            {challenge.title}
-                          </h3>
-                          <p className="text-charcoal/70 text-sm mt-1">
-                            Splněno {completedPhoto?.analysisResult && `• AI skóre: ${Math.round(completedPhoto.analysisResult.confidence * 100)}%`}
-                          </p>
-                        </div>
-
-                        {/* Points Earned */}
-                        <div className="text-center">
-                          <div className="flex items-center gap-2">
-                            <Star className="text-gold" size={20} fill="currentColor" />
-                            <span className="text-lg font-bold text-romantic">+{challenge.points}</span>
+                        <div className="relative">
+                          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg">
+                            <CheckCircle className="text-white" size={24} />
                           </div>
-                          <div className="text-xs text-charcoal/60">získáno</div>
+                          <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-gold rounded-full flex items-center justify-center shadow-md">
+                            <Star className="text-white" size={12} fill="currentColor" />
+                          </div>
+                        </div>
+
+                        {/* Challenge Content */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h3 className="text-xl font-display font-bold text-charcoal mb-2">
+                                {challenge.title}
+                              </h3>
+                              <p className="text-charcoal/70 text-base leading-relaxed mb-2">
+                                {challenge.description}
+                              </p>
+                              <div className="flex items-center gap-4 text-sm">
+                                <span className="flex items-center gap-1 text-emerald-600 font-medium">
+                                  <CheckCircle size={16} />
+                                  Splněno
+                                </span>
+                                {completedPhoto?.analysisResult && (
+                                  <span className="text-charcoal/60">
+                                    AI skóre: {Math.round(completedPhoto.analysisResult.confidence * 100)}%
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            
+                            {/* Points Earned */}
+                            <div className="ml-4 flex-shrink-0 text-center">
+                              <div className="flex items-center gap-2 bg-gold/20 px-3 py-2 rounded-full">
+                                <Star className="text-gold" size={16} fill="currentColor" />
+                                <span className="text-lg font-bold text-gold">+{challenge.points}</span>
+                              </div>
+                              <div className="text-xs text-charcoal/60 mt-1">bodů získáno</div>
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
+        {/* Locked Challenges Section */}
+        {lockedChallenges.length > 0 && (
+          <div className="mb-12">
+            <h2 className="text-3xl font-display font-bold text-charcoal mb-8 flex items-center gap-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-charcoal/60 to-charcoal/80 rounded-xl flex items-center justify-center">
+                <Lock className="text-white" size={20} />
+              </div>
+              Uzamčené výzvy
+            </h2>
+            
+            <div className="grid gap-6">
+              {lockedChallenges.map((challenge, index) => {
+                const Icon = getQuestIcon(challenge.title);
+                const unlockRequirement = (challenge as any).unlockRequirement || 'Čeká na odemčení';
+
+                return (
+                  <Card
+                    key={challenge.id}
+                    className="bg-gray-100/80 backdrop-blur-sm border border-charcoal/20 cursor-not-allowed opacity-70 shadow-md"
+                    data-testid={`locked-challenge-${challenge.id}`}
+                  >
+                    <CardContent className="p-6">
+                      <div className="flex items-center gap-6">
+                        {/* Locked Icon */}
+                        <div className="relative">
+                          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-charcoal/40 to-charcoal/60 flex items-center justify-center shadow-lg">
+                            <Lock className="text-white" size={24} />
+                          </div>
+                          <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-charcoal/50 rounded-full flex items-center justify-center shadow-md">
+                            <span className="text-white text-xs font-bold">+{challenge.points}</span>
+                          </div>
+                        </div>
+
+                        {/* Challenge Content */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <h3 className="text-xl font-display font-bold text-charcoal/70 mb-2">
+                                {challenge.title}
+                              </h3>
+                              <p className="text-charcoal/50 text-base leading-relaxed mb-2">
+                                {challenge.description}
+                              </p>
+                              <div className="flex items-center gap-2 text-sm">
+                                <Lock size={16} className="text-charcoal/50" />
+                                <span className="text-charcoal/60">{unlockRequirement}</span>
+                              </div>
+                            </div>
+                            
+                            {/* Locked Badge */}
+                            <div className="ml-4 flex-shrink-0">
+                              <div className="px-4 py-2 rounded-full text-sm font-medium bg-charcoal/10 text-charcoal/50 border-2 border-charcoal/20">
+                                Uzamčeno
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Empty State */}
         {challenges.length === 0 && !challengesLoading && (
-          <div className="text-center py-12 px-8">
-            <p className="text-charcoal/60 text-lg">Žádné výzvy nenalezeny. Zkuste obnovit stránku.</p>
+          <div className="text-center py-16">
+            <div className="w-24 h-24 bg-charcoal/10 rounded-3xl flex items-center justify-center mx-auto mb-6">
+              <Camera className="text-charcoal/40" size={36} />
+            </div>
+            <h3 className="text-2xl font-display font-bold text-charcoal mb-4">Žádné výzvy nenalezeny</h3>
+            <p className="text-charcoal/60 text-lg mb-8">Zkuste obnovit stránku nebo se obraťte na administrátora.</p>
+            <GlassButton onClick={() => window.location.reload()}>
+              Obnovit stránku
+            </GlassButton>
           </div>
         )}
       </div>
 
-      {/* Wedding-style Leaderboard */}
+      {/* Modern Leaderboard */}
       {!leaderboardLoading && leaderboard.length > 0 && (
-        <div className="px-4 sm:px-8 py-8 max-w-6xl mx-auto">
-          <div className="bg-white/60 backdrop-blur-sm rounded-3xl p-6 border border-romantic/20">
-            <h2 className="text-charcoal text-2xl font-display font-bold mb-6 flex items-center gap-3">
-              <Crown className="text-gold" size={24} />
-              Nejlepší svatební fotografové
-            </h2>
-            
-            <div className="space-y-3">
-              {leaderboard.slice(0, 10).map((entry, index) => (
-                <div
-                  key={entry.participantName}
-                  className="flex items-center gap-4 px-4 py-3 rounded-xl bg-white/40 hover:bg-white/60 transition-all"
-                >
-                  {/* Rank */}
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                    index === 0 ? 'bg-gold text-white' :
-                    index === 1 ? 'bg-charcoal/60 text-white' :
-                    index === 2 ? 'bg-romantic text-white' :
-                    'bg-charcoal/20 text-charcoal/60'
-                  }`}>
-                    {index < 3 ? (index === 0 ? '👑' : index + 1) : index + 1}
+        <div className="px-4 sm:px-8 py-16 bg-gradient-to-r from-romantic/5 to-love/5">
+          <div className="max-w-6xl mx-auto">
+            <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-2xl overflow-hidden">
+              <CardContent className="p-8">
+                <h2 className="text-3xl font-display font-bold text-charcoal mb-8 flex items-center gap-3">
+                  <div className="w-10 h-10 bg-gradient-to-br from-gold to-romantic rounded-xl flex items-center justify-center">
+                    <Crown className="text-white" size={20} />
                   </div>
+                  Nejlepší svatební fotografové
+                </h2>
+                
+                <div className="space-y-4">
+                  {leaderboard.slice(0, 10).map((entry, index) => (
+                    <div
+                      key={entry.participantName}
+                      className={`flex items-center gap-6 p-4 rounded-2xl transition-all hover:shadow-md ${
+                        index === 0 ? 'bg-gradient-to-r from-gold/20 to-romantic/20 border border-gold/30' :
+                        index === 1 ? 'bg-gradient-to-r from-charcoal/10 to-charcoal/20 border border-charcoal/20' :
+                        index === 2 ? 'bg-gradient-to-r from-romantic/10 to-love/20 border border-romantic/20' :
+                        'bg-white/60 hover:bg-white/80 border border-white/30'
+                      }`}
+                    >
+                      {/* Rank */}
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-bold shadow-md ${
+                        index === 0 ? 'bg-gradient-to-br from-gold to-romantic text-white' :
+                        index === 1 ? 'bg-gradient-to-br from-charcoal/70 to-charcoal/90 text-white' :
+                        index === 2 ? 'bg-gradient-to-br from-romantic to-love text-white' :
+                        'bg-charcoal/20 text-charcoal/70'
+                      }`}>
+                        {index < 3 ? (index === 0 ? '👑' : index + 1) : index + 1}
+                      </div>
 
-                  {/* Profile Picture */}
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-romantic to-love flex items-center justify-center">
-                    <Camera className="text-white" size={16} />
-                  </div>
+                      {/* Profile Picture */}
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-romantic to-love flex items-center justify-center shadow-lg">
+                        <Camera className="text-white" size={20} />
+                      </div>
 
-                  {/* User Info */}
-                  <div className="flex-1 min-w-0">
-                    <h3 className={`font-display font-semibold truncate ${
-                      index === 0 ? 'text-gold' : 'text-charcoal'
-                    }`} data-testid={`text-participant-${index}`}>
-                      {getDisplayName(entry.participantName)}
-                    </h3>
-                    <p className="text-charcoal/60 text-sm" data-testid={`text-quests-${index}`}>
-                      {entry.completedQuests} úkolů splněno
-                    </p>
-                  </div>
+                      {/* User Info */}
+                      <div className="flex-1 min-w-0">
+                        <h3 className={`font-display font-bold text-lg truncate ${
+                          index === 0 ? 'text-gold' : 'text-charcoal'
+                        }`} data-testid={`text-participant-${index}`}>
+                          {getDisplayName(entry.participantName)}
+                        </h3>
+                        <p className="text-charcoal/60 text-base" data-testid={`text-quests-${index}`}>
+                          {entry.completedQuests} úkolů splněno
+                        </p>
+                      </div>
 
-                  {/* Points */}
-                  <div className="text-right">
-                    <div className={`text-lg font-bold ${
-                      index === 0 ? 'text-gold' : 'text-romantic'
-                    }`} data-testid={`text-points-${index}`}>
-                      {entry.totalPoints}
+                      {/* Points */}
+                      <div className="text-center">
+                        <div className={`text-2xl font-bold ${
+                          index === 0 ? 'text-gold' : index === 1 ? 'text-charcoal' : index === 2 ? 'text-romantic' : 'text-romantic'
+                        }`} data-testid={`text-points-${index}`}>
+                          {entry.totalPoints}
+                        </div>
+                        <div className="text-sm text-charcoal/60">bodů</div>
+                      </div>
                     </div>
-                    <div className="text-xs text-charcoal/60">bodů</div>
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       )}
@@ -558,6 +631,6 @@ export default function PhotoQuest() {
         isOpen={isModalOpen}
         onClose={handleModalClose}
       />
-    </section>
+    </div>
   );
 }
