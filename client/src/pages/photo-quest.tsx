@@ -2,6 +2,9 @@ import PhotoQuest from "@/components/photo-quest";
 import AuthForm from "@/components/auth-form";
 import { useAuth } from "@/contexts/auth-context";
 import LoadingSpinner from "@/components/ui/loading-spinner";
+import { AuthErrorBoundary } from "@/components/ui/auth-error-boundary";
+import { UploadErrorBoundary } from "@/components/ui/upload-error-boundary";
+import { DatabaseErrorBoundary } from "@/components/ui/database-error-boundary";
 
 export default function PhotoQuestPage() {
   const { user, login, isLoading } = useAuth();
@@ -15,12 +18,33 @@ export default function PhotoQuestPage() {
   }
 
   if (!user) {
-    return <AuthForm onSuccess={login} />;
+    return (
+      <AuthErrorBoundary
+        onAuthError={(error) => {
+          console.error('Photo quest page auth error:', error);
+        }}
+      >
+        <AuthForm onSuccess={login} />
+      </AuthErrorBoundary>
+    );
   }
 
   return (
     <div className="min-h-screen bg-cream">
-      <PhotoQuest />
+      <DatabaseErrorBoundary
+        onRetry={() => window.location.reload()}
+        retryText="Obnovit stránku"
+      >
+        <UploadErrorBoundary
+          onRetry={() => window.location.reload()}
+          onClearFile={() => {
+            // This will be handled by the PhotoQuest component itself
+            console.log('Clear file requested from error boundary');
+          }}
+        >
+          <PhotoQuest />
+        </UploadErrorBoundary>
+      </DatabaseErrorBoundary>
       
       {/* Footer */}
       <footer className="romantic-gradient py-16">

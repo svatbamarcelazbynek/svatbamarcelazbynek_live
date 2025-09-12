@@ -27,6 +27,10 @@ import Navigation from "@/components/navigation";
 import { BehaviorAnalytics, AiInsightsDisplay, DynamicAiRecommendations } from "@/components/behavior-analytics";
 import SystemStatus from "@/components/system-status";
 import { useAuth } from "@/contexts/auth-context";
+import { DatabaseErrorBoundary } from "@/components/ui/database-error-boundary";
+import { AuthErrorBoundary } from "@/components/ui/auth-error-boundary";
+import { NetworkErrorBoundary } from "@/components/ui/network-error-boundary";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
 
 
 
@@ -1376,8 +1380,21 @@ function AdminPageContent() {
 
 export default function AdminPage() {
   return (
-    <AdminAccessControl>
-      <AdminPageContent />
-    </AdminAccessControl>
+    <AuthErrorBoundary
+      onAuthError={(error) => {
+        console.error('Admin page auth error:', error);
+      }}
+    >
+      <AdminAccessControl>
+        <DatabaseErrorBoundary
+          onRetry={() => {
+            window.location.reload();
+          }}
+          retryText="Obnovit administraci"
+        >
+          <AdminPageContent />
+        </DatabaseErrorBoundary>
+      </AdminAccessControl>
+    </AuthErrorBoundary>
   );
 }
