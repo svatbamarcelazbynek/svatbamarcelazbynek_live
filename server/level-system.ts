@@ -35,16 +35,19 @@ export class LevelSystem {
     try {
       const currentLevel = await this.getUserLevel(userId);
       const newExperience = currentLevel.experience + points;
-      const newLevel = this.calculateLevel(newExperience);
+      const newLevelData = this.calculateLevel(newExperience);
+      const newLevel = newLevelData.level;
 
       // Check if user leveled up
       const leveledUp = newLevel > currentLevel.level;
 
-      // Update user level
+      // Update user level with complete data
       await storage.saveUserLevel({
         ...currentLevel,
         experience: newExperience,
         level: newLevel,
+        title: newLevelData.title,
+        badge: newLevelData.badge,
         lastUpdated: new Date()
       });
 
@@ -107,6 +110,15 @@ export class LevelSystem {
       }
     }
     return { level: 1, title: "Svatební nováček", badge: "🌟" };
+  }
+
+  private calculateLevelNumber(experience: number): number {
+    for (let i = LEVEL_REQUIREMENTS.length - 1; i >= 0; i--) {
+      if (experience >= LEVEL_REQUIREMENTS[i].experienceRequired) {
+        return LEVEL_REQUIREMENTS[i].level;
+      }
+    }
+    return 1;
   }
 
   getLevelRequirements(): LevelRequirement[] {

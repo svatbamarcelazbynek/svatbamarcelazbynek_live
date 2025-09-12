@@ -6,17 +6,17 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Navigation from "@/components/navigation";
-import { 
-  Trophy, 
-  Star, 
-  Zap, 
-  Target, 
+import {
+  Trophy,
+  Star,
+  Zap,
+  Target,
   Award,
   TrendingUp,
   Calendar,
   Clock,
   Camera,
-  GamepadIcon
+  GamepadIcon,
 } from "lucide-react";
 
 // Define types for better TypeScript support
@@ -226,11 +226,11 @@ export default function Profile() {
       ? (userLevel.experience / userLevel.experienceToNext) * 100
       : 0;
 
-    const unlockedIds = Array.isArray(userAchievements) 
+    const unlockedIds = Array.isArray(userAchievements)
       ? userAchievements.map((ua: any) => ua.achievementId).filter(Boolean)
       : [];
 
-    const unlocked = Array.isArray(allAchievements) 
+    const unlocked = Array.isArray(allAchievements)
       ? allAchievements.filter((a: any) => a && a.id && unlockedIds.includes(a.id))
       : [];
 
@@ -269,7 +269,7 @@ export default function Profile() {
   const isCriticalLoading = levelLoading && achievementsLoading && streaksLoading;
 
   // Check if any error is related to authentication
-  const hasAuthError = [levelError, achievementsError, streaksError].some(error => 
+  const hasAuthError = [levelError, achievementsError, streaksError].some(error =>
     error && (error.message.includes('401') || error.message.includes('Neplatný nebo vypršený token') || error.message.includes('Přihlášení je vyžadováno'))
   );
 
@@ -282,11 +282,11 @@ export default function Profile() {
       if (localStorage.getItem(cleanupKey)) {
         return; // Already cleaning up
       }
-      
+
       localStorage.setItem(cleanupKey, 'true');
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
-      
+
       // Redirect immediately without delay
       window.location.replace('/');
     }
@@ -574,7 +574,7 @@ export default function Profile() {
                   <div className="flex justify-between">
                     <span className="text-charcoal/70">Completion rate</span>
                     <span className="font-bold">
-                      {allAchievements.length > 0 
+                      {allAchievements.length > 0
                         ? Math.round((unlockedAchievements.length / allAchievements.length) * 100)
                         : 0}%
                     </span>
@@ -598,7 +598,7 @@ export default function Profile() {
                   <div className="flex justify-between">
                     <span className="text-charcoal/70">Poslednia aktivita</span>
                     <span className="font-bold text-sm">
-                      {userStreaks?.photoUpload?.lastActivityDate 
+                      {userStreaks?.photoUpload?.lastActivityDate
                         ? new Date(userStreaks.photoUpload.lastActivityDate).toLocaleDateString('cs-CZ')
                         : 'Nikdy'
                       }
