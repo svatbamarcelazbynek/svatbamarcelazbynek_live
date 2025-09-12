@@ -273,20 +273,31 @@ export default function Profile() {
     error && (error.message.includes('401') || error.message.includes('Neplatný nebo vypršený token') || error.message.includes('Přihlášení je vyžadováno'))
   );
 
-  // If authentication error, redirect to login
+  // If authentication error, clear auth data and redirect
+  useEffect(() => {
+    if (hasAuthError) {
+      console.log('Authentication error detected, cleaning up...');
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_user');
+      // Redirect to home page after cleanup
+      setTimeout(() => {
+        window.location.href = '/';
+      }, 1000);
+    }
+  }, [hasAuthError]);
+
+  // If authentication error, show cleanup message
   if (hasAuthError) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-sage p-4 md:p-8">
         <div className="max-w-6xl mx-auto pt-20 md:pt-24">
           <div className="text-center py-12">
             <Trophy size={48} className="text-charcoal/30 mx-auto mb-4" />
-            <p className="text-charcoal/70 mb-4">Pro zobrazení profilu se musíte přihlásit</p>
+            <p className="text-charcoal/70 mb-4">Vaše relace vypršela</p>
             <p className="text-charcoal/50 text-sm mb-4">
-              Vaše relace vypršela nebo nejste přihlášeni
+              Čistíme neplatné údaje a přesměrováváme...
             </p>
-            <Button onClick={() => window.location.href = '/'} data-testid="button-login-profile">
-              Přihlásit se
-            </Button>
+            <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-romantic"></div>
           </div>
         </div>
       </div>

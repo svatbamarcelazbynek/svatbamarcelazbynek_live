@@ -42,6 +42,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const userData = JSON.parse(savedUser);
         setUser(userData);
         setToken(savedToken);
+        
+        // Verify token validity immediately
+        fetch('/api/auth/me', {
+          headers: {
+            'Authorization': `Bearer ${savedToken}`
+          }
+        }).then(response => {
+          if (!response.ok) {
+            console.log('Stored token is invalid, clearing auth data');
+            localStorage.removeItem("auth_token");
+            localStorage.removeItem("auth_user");
+            setUser(null);
+            setToken(null);
+          }
+        }).catch(error => {
+          console.error('Token validation failed:', error);
+        });
       } catch (error) {
         localStorage.removeItem("auth_token");
         localStorage.removeItem("auth_user");
@@ -114,10 +131,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(userData);
         localStorage.setItem('auth_user', JSON.stringify(userData));
       } else if (response.status === 401) {
+        console.log('Token expired during refresh, clearing auth data');
         handleAuthError();
       }
     } catch (error) {
       console.error('Error refreshing user data:', error);
+      // Na síťovou chybu nereaguj vymazáním tokenu
     }
   };
 
