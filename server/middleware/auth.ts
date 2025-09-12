@@ -53,7 +53,7 @@ export async function optionalAuth(req: AuthRequest, res: Response, next: NextFu
     // On error, treat as unauthenticated
     req.user = undefined;
   }
-  
+
   next();
 }
 
@@ -67,48 +67,19 @@ export async function authenticateUser(req: AuthRequest, res: Response, next: Ne
       return res.status(401).json({ message: "Přihlášení je vyžadováno" });
     }
 
-    // Verify JWT token
+    // Use JWT utils for verification
     const payload = verifyToken(token);
     if (!payload) {
-      console.log('JWT verification failed: Invalid token');
+      console.log('JWT token verification failed');
       return res.status(401).json({ message: "Neplatný nebo vypršený token" });
     }
 
-    try {
-      // Try to get user from storage to get current info
-      const user = await storage.getAuthUserById(payload.userId);
-      if (user) {
-        req.user = {
-          id: user.id,
-          email: user.email || '',
-          firstName: user.firstName || undefined,
-          lastName: user.lastName || undefined,
-          isAdmin: user.isAdmin || false,
-        };
-      } else {
-        // User not found in storage, but token is valid - create minimal user info from token
-        req.user = {
-          id: payload.userId,
-          email: payload.email || '',
-          firstName: undefined,
-          lastName: undefined,
-          isAdmin: payload.isAdmin || false,
-        };
-      }
-
-      next();
-    } catch (dbError) {
-      console.error('Database error during authentication:', dbError);
-      // On database error, but valid token - create minimal user info from token
-      req.user = {
-        id: payload.userId,
-        email: payload.email || '',
-        firstName: undefined,
-        lastName: undefined,
-        isAdmin: payload.isAdmin || false,
-      };
-      next();
-    }
+    req.user = {
+      id: payload.userId,
+      email: payload.email,
+      isAdmin: payload.isAdmin || false
+    };
+    next();
   } catch (error) {
     console.error('Authentication error:', error);
     return res.status(500).json({ message: "Chyba při ověřování" });
