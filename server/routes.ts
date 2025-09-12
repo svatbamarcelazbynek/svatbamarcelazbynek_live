@@ -15,48 +15,163 @@ import { generateToken } from "./utils/jwt";
 import { miniGamesStorage } from "./mini-games-storage";
 import { users } from "../shared/schema";
 
-// Simple rate limiting middleware with memory cleanup
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
+// Enhanced rate limiting middleware with sliding window for fair handling
+interface RateLimitEntry {
+  requests: number[];  // Array of timestamps for sliding window
+  userType: 'authenticated' | 'unauthenticated';
+  lastCleanup: number; // Last time we cleaned old timestamps
+}
 
-// Cleanup expired entries every 5 minutes
+const rateLimitMap = new Map<string, RateLimitEntry>();
+
+// Generate a fingerprint for unauthenticated users to distinguish them better
+const generateUnauthenticatedIdentifier = (req: any): string => {
+  const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+  const userAgent = req.get('User-Agent') || '';
+  
+  // Create a simple hash of user agent to avoid storing full UA strings
+  const crypto = require('crypto');
+  const uaHash = crypto.createHash('sha256').update(userAgent).digest('hex').substring(0, 8);
+  
+  // Use IP + UA hash + session ID if available for better user distinction
+  const sessionId = req.sessionID || req.session?.id || '';
+  const sessionHash = sessionId ? crypto.createHash('sha256').update(sessionId).digest('hex').substring(0, 8) : '';
+  
+  return `unauth_${ip}_${uaHash}${sessionHash ? `_${sessionHash}` : ''}`;
+};
+
+// Get rate limit identifier with improved logic for unauthenticated users
+const getRateLimitIdentifier = (req: any): { identifier: string; userType: 'authenticated' | 'unauthenticated' } => {
+  if (req.user?.id) {
+    return {
+      identifier: `auth_${req.user.id}`,
+      userType: 'authenticated'
+    };
+  } else {
+    return {
+      identifier: generateUnauthenticatedIdentifier(req),
+      userType: 'unauthenticated'
+    };
+  }
+};
+
+// Cleanup old request timestamps and inactive entries every 2 minutes
 setInterval(() => {
   const now = Date.now();
   const entries = Array.from(rateLimitMap.entries());
-  for (const [key, value] of entries) {
-    if (now > value.resetTime) {
+  let cleanedEntries = 0;
+  let cleanedRequests = 0;
+  const maxAge = 5 * 60 * 1000; // 5 minutes max age for any request timestamp
+  
+  for (const [key, entry] of entries) {
+    // Remove old timestamps from requests array
+    const oldLength = entry.requests.length;
+    entry.requests = entry.requests.filter(timestamp => now - timestamp < maxAge);
+    cleanedRequests += oldLength - entry.requests.length;
+    entry.lastCleanup = now;
+    
+    // Remove entire entry if no recent requests
+    if (entry.requests.length === 0 && (now - entry.lastCleanup) > maxAge) {
       rateLimitMap.delete(key);
+      cleanedEntries++;
     }
   }
-  console.log(`Rate limit map cleaned up. Current size: ${rateLimitMap.size}`);
-}, 5 * 60 * 1000); // 5 minutes
+  
+  console.log(`Rate limit cleanup: removed ${cleanedEntries} inactive users, ${cleanedRequests} old requests. Current active users: ${rateLimitMap.size}`);
+}, 2 * 60 * 1000); // 2 minutes
 
-const createRateLimit = (maxRequests: number, windowMs: number) => {
+// Enhanced sliding window rate limiting with tiered limits
+const createRateLimit = (
+  maxRequestsAuth: number, 
+  maxRequestsUnauth: number, 
+  windowMs: number,
+  rateLimitType: string = 'general'
+) => {
   return (req: any, res: any, next: any) => {
-    const identifier = req.user?.id || req.ip;
+    const { identifier, userType } = getRateLimitIdentifier(req);
     const now = Date.now();
+    const maxRequests = userType === 'authenticated' ? maxRequestsAuth : maxRequestsUnauth;
 
-    const userLimit = rateLimitMap.get(identifier);
+    let userLimit = rateLimitMap.get(identifier);
 
-    if (!userLimit || now > userLimit.resetTime) {
-      rateLimitMap.set(identifier, { count: 1, resetTime: now + windowMs });
-      return next();
+    // Initialize entry if it doesn't exist
+    if (!userLimit) {
+      userLimit = {
+        requests: [],
+        userType,
+        lastCleanup: now
+      };
+      rateLimitMap.set(identifier, userLimit);
     }
 
-    if (userLimit.count >= maxRequests) {
-      const remainingTime = Math.ceil((userLimit.resetTime - now) / 1000);
+    // Clean old requests from sliding window (requests older than windowMs)
+    const cutoffTime = now - windowMs;
+    const oldRequestsLength = userLimit.requests.length;
+    userLimit.requests = userLimit.requests.filter(timestamp => timestamp > cutoffTime);
+    
+    // Update cleanup timestamp
+    if (userLimit.requests.length !== oldRequestsLength) {
+      userLimit.lastCleanup = now;
+    }
+
+    // Check current request count in sliding window
+    const currentRequests = userLimit.requests.length;
+
+    // Check if limit would be exceeded
+    if (currentRequests >= maxRequests) {
+      // Calculate when the oldest request in the window will expire
+      const oldestRequest = Math.min(...userLimit.requests);
+      const resetTime = Math.ceil((oldestRequest + windowMs - now) / 1000);
+      
+      // Enhanced error message with context
+      const contextMessage = userType === 'unauthenticated' 
+        ? 'Pro vyšší limit se prosím přihlaste.'
+        : 'Váš účet má vyšší limit, ale byl překročen.';
+      
+      console.warn(`Rate limit exceeded [${rateLimitType}]: ${userType} user blocked (${currentRequests}/${maxRequests} in sliding window)`);
+      
       return res.status(429).json({
-        message: `Příliš mnoho požadavků. Zkuste to prosím za ${remainingTime} sekund.`,
-        retryAfter: remainingTime
+        message: `Příliš mnoho požadavků. Zkuste to prosím za ${Math.max(1, resetTime)} sekund. ${contextMessage}`,
+        retryAfter: Math.max(1, resetTime),
+        userType,
+        rateLimitType,
+        requestsInWindow: currentRequests,
+        maxRequests
       });
     }
 
-    userLimit.count++;
+    // Add current request to sliding window
+    userLimit.requests.push(now);
+    
+    // Log rate limit activity for monitoring
+    if (process.env.NODE_ENV === 'development' && currentRequests === 0) {
+      console.log(`Rate limit [${rateLimitType}]: ${userType} user started activity (${maxRequests} max per ${windowMs/1000}s)`);
+    }
+    
+    // Warning when approaching limit (80% threshold)
+    if (currentRequests + 1 >= maxRequests * 0.8) {
+      const remaining = maxRequests - (currentRequests + 1);
+      console.log(`Rate limit warning [${rateLimitType}]: ${userType} user has ${remaining} requests remaining in sliding window`);
+    }
+    
     next();
   };
 };
 
-const uploadRateLimit = createRateLimit(10, 60 * 1000); // 10 uploads per minute
-const likeRateLimit = createRateLimit(50, 60 * 1000); // 50 likes per minute
+// Updated rate limits with tiered approach: authenticated users get higher limits
+const uploadRateLimit = createRateLimit(
+  15,        // authenticated: 15 uploads per minute (higher limit for registered users)
+  8,         // unauthenticated: 8 uploads per minute (per fingerprint, not per IP)
+  60 * 1000, // 1 minute window
+  'upload'
+);
+
+const likeRateLimit = createRateLimit(
+  75,        // authenticated: 75 likes per minute (higher limit for registered users)  
+  30,        // unauthenticated: 30 likes per minute (though this endpoint requires auth)
+  60 * 1000, // 1 minute window
+  'like'
+);
 
 // Configure multer for photo uploads
 const uploadDir = path.join(process.cwd(), "uploads");
