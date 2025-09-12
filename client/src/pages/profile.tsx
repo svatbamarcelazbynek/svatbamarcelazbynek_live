@@ -220,21 +220,80 @@ export default function Profile() {
   };
 
 
-  // Memoized calculations to avoid re-computation
-  const { experienceProgress, unlockedAchievements, lockedAchievements } = useMemo(() => {
+  // Fetch quest progress to properly calculate completion stats
+  const { data: questProgress = [], isLoading: questProgressLoading } = useQuery<any[]>({
+    queryKey: ["/api/user/quest-progress"],
+    queryFn: async () => {
+      const token = localStorage.getItem("auth_token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await fetch("/api/user/quest-progress", {
+        credentials: "include",
+        headers
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      return response.json();
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 15 * 60 * 1000, // 15 minutes
+    retry: 2,
+    refetchOnWindowFocus: false,
+    enabled: true,
+  });
+
+  // Memoized calculations to avoid re-computation - now includes database checks
+  const { experienceProgress, unlockedAchievements, lockedAchievements, completedQuestsCount } = useMemo(() => {
     // Calculate progress based on current level requirements
     let progress = 0;
     if (userLevel?.level && userLevel?.experience !== undefined && userLevel?.experienceToNext !== undefined) {
-      const currentLevelXP = userLevel.level === 1 ? 0 : 100; // Level 1 starts at 0, level 2 at 100, etc.
-      const nextLevelXP = userLevel.experience + userLevel.experienceToNext;
-      const currentProgress = userLevel.experience - currentLevelXP;
-      const levelRange = nextLevelXP - currentLevelXP;
-      
-      if (levelRange > 0) {
-        progress = Math.max(0, Math.min(100, (currentProgress / levelRange) * 100));
+      // Get proper level requirements from level system
+      const levelRequirements = [
+        { level: 1, experienceRequired: 0 },
+        { level: 2, experienceRequired: 100 },
+        { level: 3, experienceRequired: 250 },
+        { level: 4, experienceRequired: 500 },
+        { level: 5, experienceRequired: 1000 },
+        { level: 6, experienceRequired: 1500 },
+        { level: 7, experienceRequired: 2500 },
+        { level: 8, experienceRequired: 4000 },
+        { level: 9, experienceRequired: 6000 },
+        { level: 10, experienceRequired: 10000 }
+      ];
+
+      const currentLevelReq = levelRequirements.find(req => req.level === userLevel.level);
+      const nextLevelReq = levelRequirements.find(req => req.level === userLevel.level + 1);
+
+      if (currentLevelReq && nextLevelReq) {
+        const currentLevelXP = currentLevelReq.experienceRequired;
+        const nextLevelXP = nextLevelReq.experienceRequired;
+        const currentProgress = userLevel.experience - currentLevelXP;
+        const levelRange = nextLevelXP - currentLevelXP;
+        
+        if (levelRange > 0) {
+          progress = Math.max(0, Math.min(100, (currentProgress / levelRange) * 100));
+        }
+      } else if (!nextLevelReq) {
+        // Max level reached
+        progress = 100;
       }
     }
 
+    // Get completed quests count from database
+    const completedQuests = Array.isArray(questProgress) 
+      ? questProgress.filter((q: any) => q.isCompleted).length 
+      : 0;
+
+    // Process achievements with proper filtering
     const unlockedIds = Array.isArray(userAchievements)
       ? userAchievements.map((ua: any) => ua.achievementId).filter(Boolean)
       : [];
@@ -250,9 +309,10 @@ export default function Profile() {
     return {
       experienceProgress: progress,
       unlockedAchievements: unlocked,
-      lockedAchievements: locked
+      lockedAchievements: locked,
+      completedQuestsCount: completedQuests
     };
-  }, [userLevel, userAchievements, allAchievements]);
+  }, [userLevel, userAchievements, allAchievements, questProgress]);
 
   const getRarityColor = (rarity: string) => {
     switch (rarity) {
@@ -275,7 +335,7 @@ export default function Profile() {
   };
 
   // Only show full loading for critical data
-  const isCriticalLoading = levelLoading && achievementsLoading && streaksLoading;
+  const isCriticalLoading = levelLoading && achievementsLoading && streaksLoading && questProgressLoading;
 
   // Check if any error is related to authentication
   const hasAuthError = [levelError, achievementsError, streaksError].some(error =>
@@ -395,7 +455,11 @@ export default function Profile() {
                 <div className="text-xs text-charcoal/60">achievementů</div>
               </div>
               <div className="bg-gold/10 rounded-lg p-4">
-                <div className="font-bold text-2xl text-gold">{userStreaks?.photoUpload?.currentStreak || 0}</div>
+                <div className="font-bold text-2xl text-gold">{completedQuestsCount}</div>
+                <div className="text-xs text-charcoal/60">splněných výzev</div>
+              </div>
+              <div className="bg-blue/10 rounded-lg p-4">
+                <div className="font-bold text-2xl text-blue-600">{userStreaks?.photoUpload?.currentStreak || 0}</div>
                 <div className="text-xs text-charcoal/60">denní série</div>
               </div>
             </div>
@@ -577,11 +641,15 @@ export default function Profile() {
                     <span className="font-bold">{userLevel?.experience || 0}</span>
                   </div>
                   <div className="flex justify-between">
+                    <span className="text-charcoal/70">Splněné výzvy</span>
+                    <span className="font-bold">{completedQuestsCount}</span>
+                  </div>
+                  <div className="flex justify-between">
                     <span className="text-charcoal/70">Achievementy</span>
                     <span className="font-bold">{unlockedAchievements.length}/{allAchievements.length}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-charcoal/70">Completion rate</span>
+                    <span className="text-charcoal/70">Achievement rate</span>
                     <span className="font-bold">
                       {allAchievements.length > 0
                         ? Math.round((unlockedAchievements.length / allAchievements.length) * 100)
