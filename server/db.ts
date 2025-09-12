@@ -47,7 +47,7 @@ function createNeonPool(url: string): Pool {
   });
 }
 
-function createNodePool(url: string, ssl = false): InstanceType<typeof NodePool> {
+function createNodePool(url: string, ssl = true): InstanceType<typeof NodePool> {
   return new NodePool({
     connectionString: url,
     max: 10,
@@ -73,7 +73,7 @@ async function createDatabaseConnectionWithHealthCheck(): Promise<DatabaseConnec
       name: 'Replit PostgreSQL', 
       url: process.env.DATABASE_URL,
       condition: (url: string) => url && !url.includes('neon.tech'),
-      createPool: (url: string) => createNodePool(url),
+      createPool: (url: string) => createNodePool(url, true),
       createDb: (pool: InstanceType<typeof NodePool>) => drizzleNode(pool, { schema }),
       retryAttempts: 2
     },
@@ -172,7 +172,7 @@ function createDatabaseConnection(): DatabaseConnection {
           maxConnectionAttempts: 3
         };
       } else {
-        const nodePool = createNodePool(process.env.DATABASE_URL);
+        const nodePool = createNodePool(process.env.DATABASE_URL, true);
         const nodeDb = drizzleNode(nodePool, { schema });
         
         nodePool.on('error', (err: any) => {
