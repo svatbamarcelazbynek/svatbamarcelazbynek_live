@@ -4,11 +4,52 @@ import { setupVite, serveStatic, log } from "./vite";
 import { initializeDefaultChallenges } from "./init-challenges";
 import { initializeDefaultMiniGames } from "./init-mini-games";
 import { authenticateUser as authenticateToken } from "./middleware/auth";
-import { testDatabaseConnection, dbName, startDatabaseHealthMonitoring } from "./db";
+import { testDatabaseConnection, dbName, startDatabaseHealthMonitoring, gracefulDatabaseShutdown, getDatabaseStatus, switchToFallbackDatabase } from "./db";
 import { initializeDatabase } from "./init-database";
 import { initializeSecrets } from "./init-secrets";
 import { storage } from "./storage";
 import { getAllMiniGames } from "./mini-games-storage";
+
+// Global error handlers to prevent app crashes
+process.on('uncaughtException', async (error) => {
+  console.error('🚨 Uncaught Exception:', error);
+  console.log('🔧 Attempting to continue running...');
+  
+  // Don't exit immediately, just log the error
+  // The app should continue running
+});
+
+process.on('unhandledRejection', async (reason, promise) => {
+  console.error('🚨 Unhandled Rejection at:', promise, 'reason:', reason);
+  console.log('🔧 Attempting to continue running...');
+  
+  // For database-related rejections, try to switch to fallback
+  if (reason && typeof reason === 'object' && 'message' in reason) {
+    const message = (reason as any).message;
+    if (message.includes('terminating connection') || 
+        message.includes('connection') || 
+        message.includes('database')) {
+      console.log('🔄 Database error detected, attempting fallback...');
+      try {
+        await switchToFallbackDatabase();
+      } catch (fallbackError: any) {
+        console.warn('⚠️ Fallback failed:', fallbackError.message);
+      }
+    }
+  }
+});
+
+process.on('SIGTERM', async () => {
+  console.log('📴 SIGTERM received, shutting down gracefully');
+  await gracefulDatabaseShutdown();
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  console.log('📴 SIGINT received, shutting down gracefully');
+  await gracefulDatabaseShutdown();
+  process.exit(0);
+});
 
 const app = express();
 
@@ -130,16 +171,34 @@ app.use((req, res, next) => {
 
   await registerRoutes(app);
 
-  // Test databázového připojení
-  const dbConnected = await testDatabaseConnection();
-  if (dbConnected) {
-    console.log(`🗄️  Databáze (${dbName}) je připravena`);
-  } else {
-    console.log("🗄️  Databáze není dostupná, používám in-memory storage");
+  // Enhanced database connection testing with fallback
+  let dbConnected = false;
+  try {
+    dbConnected = await testDatabaseConnection();
+    if (dbConnected) {
+      console.log(`🗄️  Databáze (${dbName}) je připravena`);
+    } else {
+      console.log("🗄️  Primární databáze nedostupná, zkouším záložní...");
+      
+      // Try to switch to fallback database
+      const fallbackSuccess = await switchToFallbackDatabase();
+      if (fallbackSuccess) {
+        console.log("🗄️  Záložní databáze/in-memory storage je připraven");
+        dbConnected = true;
+      } else {
+        console.log("⚠️  Pouze in-memory storage je dostupný");
+      }
+    }
+  } catch (error: any) {
+    console.warn("⚠️  Chyba při testování databáze:", error.message);
+    console.log("💾  Pokračování s in-memory storage");
   }
 
-  // Spustit monitoring databáze pro automatické přepínání
-  startDatabaseHealthMonitoring();
+  // Spustit monitoring databáze pro automatické přepínání (pouze pokud máme databázi)
+  if (dbConnected && dbName !== 'In-Memory-Fallback') {
+    startDatabaseHealthMonitoring();
+    console.log("👥  Databázový health monitoring spuštěn");
+  }
 
   // Ověř komponenty před inicializací
   const { verifyAllComponents } = await import("./verify-components");
@@ -149,27 +208,70 @@ app.use((req, res, next) => {
     console.log("⚠️  Některé komponenty chybí, pokračuji s omezenou funkcionalitou");
   }
 
-  // Inicializuj výchozí fotovýzvy a mini-hry
+  // Inicializuj výchozí fotovýzvy a mini-hry s robust error handling
   try {
     await initializeDefaultChallenges();
     console.log("✅ Fotovýzvy inicializovány");
+  } catch (error: any) {
+    console.error("⚠️ Chyba při inicializaci fotovýzev:", error.message);
+    if (error.message.includes('connection') || error.message.includes('database')) {
+      console.log("🔄 Databázová chyba - zkouším záložní režim");
+      try {
+        await switchToFallbackDatabase();
+      } catch (fbError: any) {
+        console.warn('⚠️ Fallback selhal, pokračuji s in-memory:', fbError.message);
+      }
+    }
+  }
+  
+  try {
     await initializeDefaultMiniGames();
     console.log("✅ Mini-hry inicializovány");
-  } catch (error) {
-    console.error("❌ Chyba při inicializaci:", error);
-    console.log("⚠️  Inicializace se nezdařila, aplikace bude fungovat s omezenou funkcionalitou");
+  } catch (error: any) {
+    console.error("⚠️ Chyba při inicializaci mini-her:", error.message);
+    if (error.message.includes('connection') || error.message.includes('database')) {
+      console.log("🔄 Databázová chyba - zkouším záložní režim");
+      try {
+        await switchToFallbackDatabase();
+      } catch (fbError: any) {
+        console.warn('⚠️ Fallback selhal, pokračuji s in-memory:', fbError.message);
+      }
+    }
   }
 
-  // Kompletní verifikace inicializace
-  await verifyInitialization();
+  // Kompletní verifikace inicializace s error handling
+  try {
+    await verifyInitialization();
+  } catch (error: any) {
+    console.error('⚠️ Chyba při verifikaci inicializace:', error.message);
+    console.log('🔧 Pokračuji ve spuštění...');
+  }
 
 
+  // Enhanced error handling middleware that doesn't crash the app
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
-    res.status(status).json({ message });
-    throw err;
+    // Log error details for debugging
+    console.error('🚨 Server error:', {
+      status,
+      message,
+      url: _req.url,
+      method: _req.method,
+      stack: process.env.NODE_ENV === 'development' ? err.stack : undefined
+    });
+
+    res.status(status).json({ 
+      message,
+      error: process.env.NODE_ENV === 'development' ? err.stack : undefined
+    });
+    
+    // Don't rethrow the error to prevent app crashes
+    // Instead, just log it
+    if (status >= 500) {
+      console.error('🔴 Critical error logged but app continues running');
+    }
   });
 
   // Setup static files in production
@@ -188,20 +290,39 @@ app.use((req, res, next) => {
     console.log(`✅ Server running on http://${host}:${port}`);
   });
 
-  server.on('error', (error: any) => {
+  server.on('error', async (error: any) => {
     if (error.code === 'EADDRINUSE') {
       console.error(`❌ Port ${port} is already in use. Please stop other processes using this port or set a different PORT environment variable.`);
+      await gracefulDatabaseShutdown();
+      process.exit(1);
     } else {
       console.error('❌ Server error:', error);
+      // Try to continue running for non-critical errors
+      if (error.code === 'ECONNRESET' || error.code === 'EPIPE') {
+        console.log('🔄 Connection error, but server continues running');
+        return;
+      }
+      await gracefulDatabaseShutdown();
+      process.exit(1);
     }
-    process.exit(1);
   });
 
   // Setup Vite in development mode with both app and server
   if (app.get("env") === "development") {
     await setupVite(app, server);
   }
-})();
+})().catch(async (error) => {
+  console.error('🚨 Critical startup error:', error);
+  console.log('🚫 Performing graceful shutdown...');
+  
+  try {
+    await gracefulDatabaseShutdown();
+  } catch (shutdownError: any) {
+    console.error('❌ Error during shutdown:', shutdownError.message);
+  }
+  
+  process.exit(1);
+});
 
 async function verifyInitialization() {
   console.log("🔍 Ověřuji kompletnost inicializace...");

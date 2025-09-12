@@ -6,40 +6,85 @@ const { Pool: NodePool } = pkg;
 import ws from "ws";
 import * as schema from "../shared/schema";
 
+// Configure Neon for better stability
 neonConfig.webSocketConstructor = ws;
+neonConfig.useSecureWebSocket = true;
+neonConfig.pipelineConnect = false;
+neonConfig.pipelineTLS = false;
 
 interface DatabaseConnection {
   pool: Pool | InstanceType<typeof NodePool> | null;
   db: any;
   name: string;
+  isHealthy: boolean;
+  lastHealthCheck: Date;
+  connectionAttempts: number;
+  maxConnectionAttempts: number;
 }
 
-// Funkce pro vytvoření databázového připojení s health check
+// Optimized connection pool configurations
+function createNeonPool(url: string): Pool {
+  return new Pool({
+    connectionString: url,
+    // Connection pooling settings optimized for Neon
+    max: 5, // Reduced max connections for Neon's limits
+    min: 0, // No minimum connections to prevent idle timeouts
+    idleTimeoutMillis: 300000, // 5 minutes idle timeout
+    connectionTimeoutMillis: 10000, // 10 seconds connection timeout
+    
+    // Neon-specific optimizations
+    allowExitOnIdle: true, // Allow pool to close when idle
+    maxUses: 7500, // Limit connection reuse to prevent long-lived connections
+    maxLifetimeSeconds: 3600, // 1 hour max connection lifetime
+    
+    // Error handling
+    application_name: 'wedding-app',
+    statement_timeout: 30000, // 30 seconds per statement
+    query_timeout: 30000, // 30 seconds per query
+    
+    // Additional stability settings
+    keepAlive: false, // Disable keep-alive to prevent timeouts
+    ssl: { rejectUnauthorized: false }
+  });
+}
+
+function createNodePool(url: string, ssl = false): InstanceType<typeof NodePool> {
+  return new NodePool({
+    connectionString: url,
+    max: 10,
+    min: 1,
+    idleTimeoutMillis: 60000,
+    connectionTimeoutMillis: 5000,
+    ssl: ssl ? { rejectUnauthorized: false } : false
+  });
+}
+
+// Enhanced function for creating database connection with better error handling
 async function createDatabaseConnectionWithHealthCheck(): Promise<DatabaseConnection> {
   const connections = [
     {
       name: 'Neon',
       url: process.env.DATABASE_URL,
       condition: (url: string) => url?.includes('neon.tech'),
-      createPool: (url: string) => new Pool({ connectionString: url }),
-      createDb: (pool: Pool) => drizzle({ client: pool, schema })
+      createPool: (url: string) => createNeonPool(url),
+      createDb: (pool: Pool) => drizzle({ client: pool, schema }),
+      retryAttempts: 3
     },
     {
       name: 'Replit PostgreSQL', 
       url: process.env.DATABASE_URL,
       condition: (url: string) => url && !url.includes('neon.tech'),
-      createPool: (url: string) => new NodePool({ connectionString: url }),
-      createDb: (pool: InstanceType<typeof NodePool>) => drizzleNode(pool, { schema })
+      createPool: (url: string) => createNodePool(url),
+      createDb: (pool: InstanceType<typeof NodePool>) => drizzleNode(pool, { schema }),
+      retryAttempts: 2
     },
     {
       name: 'Supabase',
       url: process.env.SUPABASE_DATABASE_URL,
       condition: (url: string) => !!url,
-      createPool: (url: string) => new NodePool({ 
-        connectionString: url,
-        ssl: { rejectUnauthorized: false }
-      }),
-      createDb: (pool: InstanceType<typeof NodePool>) => drizzleNode(pool, { schema })
+      createPool: (url: string) => createNodePool(url, true),
+      createDb: (pool: InstanceType<typeof NodePool>) => drizzleNode(pool, { schema }),
+      retryAttempts: 2
     }
   ];
 
@@ -47,118 +92,340 @@ async function createDatabaseConnectionWithHealthCheck(): Promise<DatabaseConnec
     if (!config.url || !config.condition(config.url)) continue;
     
     console.log(`🔗 Zkouším připojení k ${config.name}...`);
-    try {
-      const pool = config.createPool(config.url);
-      const db = config.createDb(pool as any);
-      
-      // Health check
-      await db.execute('SELECT 1');
-      console.log(`✅ Úspěšně připojen k ${config.name}`);
-      
-      return { pool, db, name: config.name };
-    } catch (error: any) {
-      console.warn(`⚠️ ${config.name} nedostupný:`, error.message);
-      continue;
+    
+    for (let attempt = 1; attempt <= config.retryAttempts; attempt++) {
+      try {
+        const pool = config.createPool(config.url);
+        const db = config.createDb(pool as any);
+        
+        // Add error event handlers to prevent crashes
+        if ('on' in pool) {
+          pool.on('error', (err: any) => {
+            console.warn(`⚠️ ${config.name} pool error:`, err.message);
+          });
+        }
+        
+        // Quick health check with timeout
+        const healthCheckPromise = db.execute('SELECT 1');
+        const timeoutPromise = new Promise((_, reject) => {
+          setTimeout(() => reject(new Error('Health check timeout')), 5000);
+        });
+        
+        await Promise.race([healthCheckPromise, timeoutPromise]);
+        console.log(`✅ Úspěšně připojen k ${config.name} (pokus ${attempt})`);
+        
+        return {
+          pool,
+          db,
+          name: config.name,
+          isHealthy: true,
+          lastHealthCheck: new Date(),
+          connectionAttempts: attempt,
+          maxConnectionAttempts: config.retryAttempts
+        };
+      } catch (error: any) {
+        console.warn(`⚠️ ${config.name} pokus ${attempt}/${config.retryAttempts} selhal:`, error.message);
+        if (attempt === config.retryAttempts) {
+          console.error(`❌ ${config.name} nedostupný po ${config.retryAttempts} pokusech`);
+        } else {
+          // Wait before retry
+          await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        }
+      }
     }
   }
 
   console.log("⚠️ Žádná databáze není dostupná - používám in-memory storage");
-  return { pool: null, db: null, name: 'In-Memory' };
+  return {
+    pool: null,
+    db: null,
+    name: 'In-Memory',
+    isHealthy: false,
+    lastHealthCheck: new Date(),
+    connectionAttempts: 0,
+    maxConnectionAttempts: 0
+  };
 }
 
-// Synchronní wrapper pro zpětnou kompatibilitu
+// Safe synchronous wrapper that won't crash the app
 function createDatabaseConnection(): DatabaseConnection {
-  // Pro inicializaci použijeme první dostupnou databázi
-  if (process.env.DATABASE_URL) {
-    console.log("🔗 Připojuji se k primární databázi...");
-    try {
+  try {
+    // Pro inicializaci použijeme první dostupnou databázi
+    if (process.env.DATABASE_URL) {
+      console.log("🔗 Připojuji se k primární databázi...");
+      
       if (process.env.DATABASE_URL.includes('neon.tech')) {
-        const neonPool = new Pool({ connectionString: process.env.DATABASE_URL });
+        const neonPool = createNeonPool(process.env.DATABASE_URL);
         const neonDb = drizzle({ client: neonPool, schema });
-        return { pool: neonPool, db: neonDb, name: 'Neon' };
+        
+        // Add error handlers to prevent crashes
+        neonPool.on('error', (err: any) => {
+          console.warn('⚠️ Neon pool error:', err.message);
+        });
+        
+        return {
+          pool: neonPool,
+          db: neonDb,
+          name: 'Neon',
+          isHealthy: true,
+          lastHealthCheck: new Date(),
+          connectionAttempts: 1,
+          maxConnectionAttempts: 3
+        };
       } else {
-        const nodePool = new NodePool({ connectionString: process.env.DATABASE_URL });
+        const nodePool = createNodePool(process.env.DATABASE_URL);
         const nodeDb = drizzleNode(nodePool, { schema });
-        return { pool: nodePool, db: nodeDb, name: 'Replit PostgreSQL' };
+        
+        nodePool.on('error', (err: any) => {
+          console.warn('⚠️ PostgreSQL pool error:', err.message);
+        });
+        
+        return {
+          pool: nodePool,
+          db: nodeDb,
+          name: 'Replit PostgreSQL',
+          isHealthy: true,
+          lastHealthCheck: new Date(),
+          connectionAttempts: 1,
+          maxConnectionAttempts: 2
+        };
       }
-    } catch (error: any) {
-      console.warn("⚠️ Chyba při připojování k primární databázi:", error.message);
     }
-  }
 
-  if (process.env.SUPABASE_DATABASE_URL) {
-    console.log("🔗 Připojuji se k záložní databázi (Supabase)...");
-    try {
-      const supabasePool = new NodePool({ 
-        connectionString: process.env.SUPABASE_DATABASE_URL,
-        ssl: { rejectUnauthorized: false }
-      });
+    if (process.env.SUPABASE_DATABASE_URL) {
+      console.log("🔗 Připojuji se k záložní databázi (Supabase)...");
+      const supabasePool = createNodePool(process.env.SUPABASE_DATABASE_URL, true);
       const supabaseDb = drizzleNode(supabasePool, { schema });
-      return { pool: supabasePool, db: supabaseDb, name: 'Supabase' };
-    } catch (error: any) {
-      console.warn("⚠️ Chyba při připojování k záložní databázi:", error.message);
+      
+      supabasePool.on('error', (err: any) => {
+        console.warn('⚠️ Supabase pool error:', err.message);
+      });
+      
+      return {
+        pool: supabasePool,
+        db: supabaseDb,
+        name: 'Supabase',
+        isHealthy: true,
+        lastHealthCheck: new Date(),
+        connectionAttempts: 1,
+        maxConnectionAttempts: 2
+      };
     }
+  } catch (error: any) {
+    console.warn("⚠️ Chyba při inicializaci databázového připojení:", error.message);
   }
 
   console.log("⚠️ Žádná databáze není dostupná - aplikace bude používat in-memory storage");
-  return { pool: null, db: null, name: 'In-Memory' };
+  return {
+    pool: null,
+    db: null,
+    name: 'In-Memory',
+    isHealthy: false,
+    lastHealthCheck: new Date(),
+    connectionAttempts: 0,
+    maxConnectionAttempts: 0
+  };
 }
 
-// Vytvoř připojení
-const connection = createDatabaseConnection();
+// Vytvoř připojení s error handling
+let connection: DatabaseConnection;
+try {
+  connection = createDatabaseConnection();
+} catch (error: any) {
+  console.error('❌ Critical error during database initialization:', error.message);
+  connection = {
+    pool: null,
+    db: null,
+    name: 'In-Memory-Fallback',
+    isHealthy: false,
+    lastHealthCheck: new Date(),
+    connectionAttempts: 0,
+    maxConnectionAttempts: 0
+  };
+}
 
-export const pool = connection.pool;
-export const db = connection.db;
-export const dbName = connection.name;
+export let pool = connection.pool;
+export let db = connection.db;
+export let dbName = connection.name;
+export let dbConnection = connection;
 
-// Funkce pro testování připojení
+// Enhanced database connection testing with proper error handling
 export async function testDatabaseConnection(): Promise<boolean> {
-  if (!db) return false;
+  if (!db || !dbConnection.isHealthy) {
+    return false;
+  }
   
   try {
-    // Jednoduchý test query
-    await db.execute('SELECT 1');
+    // Quick health check with timeout
+    const testPromise = db.execute('SELECT 1');
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Connection test timeout')), 3000);
+    });
+    
+    await Promise.race([testPromise, timeoutPromise]);
+    
+    // Update connection health status
+    dbConnection.isHealthy = true;
+    dbConnection.lastHealthCheck = new Date();
+    
     console.log(`✅ Databázové připojení k ${dbName} je funkční`);
     return true;
   } catch (error: any) {
-    console.error(`❌ Databázové připojení k ${dbName} selhalo:`, error.message);
+    console.warn(`⚠️ Databázové připojení k ${dbName} selhalo:`, error.message);
+    
+    // Mark connection as unhealthy but don't crash
+    dbConnection.isHealthy = false;
+    dbConnection.lastHealthCheck = new Date();
+    
     return false;
   }
 }
 
-// Funkce pro automatické přepnutí na záložní databázi
+// Enhanced fallback database switching with proper state management
 export async function switchToFallbackDatabase(): Promise<boolean> {
   console.log('🔄 Přepínám na záložní databázi...');
   
   try {
+    // Close existing connection gracefully
+    if (pool && 'end' in pool) {
+      try {
+        await pool.end();
+        console.log('🔗 Stavé připojení uzavřeno');
+      } catch (error: any) {
+        console.warn('⚠️ Chyba při uzavírání připojení:', error.message);
+      }
+    }
+    
     const newConnection = await createDatabaseConnectionWithHealthCheck();
     
     if (newConnection.db && newConnection.name !== dbName) {
-      // Aktualizuj globální proměnné
+      // Update global variables safely
+      pool = newConnection.pool;
+      db = newConnection.db;
+      dbName = newConnection.name;
+      dbConnection = newConnection;
+      
+      // Update exports
       Object.assign(exports, {
         pool: newConnection.pool,
         db: newConnection.db,
-        dbName: newConnection.name
+        dbName: newConnection.name,
+        dbConnection: newConnection
       });
       
       console.log(`✅ Úspěšně přepnuto na ${newConnection.name}`);
+      return true;
+    } else if (!newConnection.db) {
+      // Fall back to in-memory mode
+      console.log('💾 Přepínám na in-memory režim');
+      pool = null;
+      db = null;
+      dbName = 'In-Memory-Fallback';
+      dbConnection = newConnection;
+      
+      Object.assign(exports, {
+        pool: null,
+        db: null,
+        dbName: 'In-Memory-Fallback',
+        dbConnection: newConnection
+      });
+      
       return true;
     }
     
     return false;
   } catch (error: any) {
-    console.error('❌ Nepodařilo se přepnout na záložní databázi:', error);
-    return false;
+    console.error('❌ Nepodařilo se přepnout na záložní databázi:', error.message);
+    
+    // Force fallback to in-memory mode to prevent crashes
+    pool = null;
+    db = null;
+    dbName = 'In-Memory-Emergency';
+    dbConnection.isHealthy = false;
+    
+    Object.assign(exports, {
+      pool: null,
+      db: null,
+      dbName: 'In-Memory-Emergency',
+      dbConnection
+    });
+    
+    console.log('💾 Núzový režim: in-memory storage');
+    return true; // Return true because we successfully fell back
   }
 }
 
-// Periodické ověření dostupnosti databáze
+// Smart database health monitoring that doesn't interfere with connections
+let healthMonitoringInterval: NodeJS.Timeout | null = null;
+let lastHealthCheck = 0;
+const HEALTH_CHECK_INTERVAL = 120000; // 2 minutes (less frequent)
+const MIN_CHECK_INTERVAL = 30000; // Minimum 30 seconds between checks
+
 export function startDatabaseHealthMonitoring() {
-  setInterval(async () => {
-    const isHealthy = await testDatabaseConnection();
-    if (!isHealthy) {
-      console.log('🚨 Databáze nedostupná, zkouším záložní...');
-      await switchToFallbackDatabase();
+  // Clear any existing interval
+  if (healthMonitoringInterval) {
+    clearInterval(healthMonitoringInterval);
+  }
+  
+  healthMonitoringInterval = setInterval(async () => {
+    const now = Date.now();
+    
+    // Skip if we just checked recently
+    if (now - lastHealthCheck < MIN_CHECK_INTERVAL) {
+      return;
     }
-  }, 30000); // Kontrola každých 30 sekund
+    
+    // Only check if connection is marked as healthy or it's been a while
+    if (dbConnection.isHealthy || now - lastHealthCheck > HEALTH_CHECK_INTERVAL) {
+      lastHealthCheck = now;
+      
+      try {
+        const isHealthy = await testDatabaseConnection();
+        if (!isHealthy && dbConnection.name !== 'In-Memory-Fallback') {
+          console.log('🚨 Databáze nedostupná, zkouším záložní...');
+          await switchToFallbackDatabase();
+        }
+      } catch (error: any) {
+        console.warn('⚠️ Chyba při health check:', error.message);
+        // Don't retry immediately, wait for next interval
+      }
+    }
+  }, 60000); // Check every minute, but with smart skipping
+}
+
+export function stopDatabaseHealthMonitoring() {
+  if (healthMonitoringInterval) {
+    clearInterval(healthMonitoringInterval);
+    healthMonitoringInterval = null;
+    console.log('🚫 Health monitoring zastaven');
+  }
+}
+
+// Graceful shutdown function
+export async function gracefulDatabaseShutdown() {
+  console.log('🔄 Zavírám databázová připojení...');
+  
+  stopDatabaseHealthMonitoring();
+  
+  if (pool && 'end' in pool) {
+    try {
+      await pool.end();
+      console.log('✅ Databázová připojení úspěšně zavřena');
+    } catch (error: any) {
+      console.warn('⚠️ Chyba při zavírání databáze:', error.message);
+    }
+  }
+}
+
+// Connection status reporting
+export function getDatabaseStatus() {
+  return {
+    name: dbName,
+    isHealthy: dbConnection.isHealthy,
+    lastHealthCheck: dbConnection.lastHealthCheck,
+    connectionAttempts: dbConnection.connectionAttempts,
+    maxConnectionAttempts: dbConnection.maxConnectionAttempts,
+    hasPool: !!pool,
+    hasDb: !!db
+  };
 }
