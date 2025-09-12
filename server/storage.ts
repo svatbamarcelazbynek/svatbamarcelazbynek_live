@@ -790,8 +790,12 @@ export class MemStorage implements IStorage {
       let isUnlocked = false;
       let unlockRequirement = '';
 
-      // If challenge has an unlock date, check against current time
-      if (challenge.unlockDate) {
+      // Always unlock first 10 challenges for immediate gameplay
+      if (challenge.unlockOrder <= 10) {
+        isUnlocked = true;
+      }
+      // For remaining challenges, check unlock date
+      else if (challenge.unlockDate) {
         const unlockTime = new Date(challenge.unlockDate);
         isUnlocked = currentTime >= unlockTime;
 
@@ -809,7 +813,8 @@ export class MemStorage implements IStorage {
           }
         }
       } else {
-        // Fallback: first 3 challenges are always unlocked, others unlock progressively
+        // Fallback: unlock based on order
+        isUnlocked = challenge.unlockOrder <= 5;re always unlocked, others unlock progressively
         isUnlocked = index < 3;
         if (!isUnlocked) {
           unlockRequirement = 'Čeká na harmonogram odemčení';
