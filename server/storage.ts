@@ -98,6 +98,10 @@ export interface IStorage {
   saveUserLevel(level: any): Promise<void>;
   updateUserLevel(level: any): Promise<void>;
   getLevelLeaderboard(): Promise<any[]>;
+  
+  // Initialization methods
+  initialize?(): Promise<void>;
+  initializeMemoryStorage?(): void;
 }
 
 export class MemStorage implements IStorage {
@@ -107,7 +111,7 @@ export class MemStorage implements IStorage {
   private photoLikes: Map<string, PhotoLike>;
   private photoComments = new Map<string, any>();
   private userBehaviorLogs = new Map<string, UserBehaviorLog>();
-  private aiInsights = new Map<string, AiInsight>();
+  private aiInsights = new Map<string, AiLearningInsight>();
   private questProgress: Map<string, QuestProgress>;
   private authUsers: Map<string, AuthUser>;
   private authSessions: Map<string, AuthSession>;
@@ -1295,8 +1299,15 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  async deleteQuestChallenge(id: string): Promise<void> {
-    await db.delete(questChallenges).where(eq(questChallenges.id, id));
+  async deleteQuestChallenge(id: string): Promise<boolean> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const result = await db.delete(questChallenges).where(eq(questChallenges.id, id));
+      return (result.rowCount ?? 0) > 0;
+    } catch (error) {
+      console.error("Failed to delete quest challenge:", error);
+      return false;
+    }
   }
 
   private async initializeDefaultChallenges(): Promise<void> {
@@ -1498,6 +1509,18 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getUploadedPhoto(id: string): Promise<UploadedPhoto | undefined> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [photo] = await db.select().from(uploadedPhotos).where(eq(uploadedPhotos.id, id)).limit(1);
+      return photo || undefined;
+    } catch (error) {
+      console.error("Failed to get uploaded photo:", error);
+      // Fallback to in-memory data
+      return this.fallbackData.uploadedPhotos.find(p => p.id === id) || undefined;
+    }
+  }
+
   async getUploadedPhotoById(id: string): Promise<UploadedPhoto | null> {
     try {
       const result = await db.select().from(uploadedPhotos).where(eq(uploadedPhotos.id, id)).limit(1);
@@ -1555,8 +1578,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(uploadedPhotos.id, id));
   }
 
-  async deleteUploadedPhoto(id: string): Promise<void> {
-    await db.delete(uploadedPhotos).where(eq(uploadedPhotos.id, id));
+  async deleteUploadedPhoto(id: string): Promise<boolean> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const result = await db.delete(uploadedPhotos).where(eq(uploadedPhotos.id, id));
+      return (result.rowCount ?? 0) > 0;
+    } catch (error) {
+      console.error("Failed to delete uploaded photo:", error);
+      return false;
+    }
   }
 
   async getPhotoLikes(photoId: string): Promise<PhotoLike[]> {
@@ -1625,7 +1655,7 @@ export class DatabaseStorage implements IStorage {
       if (!db) throw new Error("Database not available");
 
       // Use transaction for atomic operation
-      const result = await db.transaction(async (tx) => {
+      const result = await db.transaction(async (tx: any) => {
         // Check if user has already liked
         const [existingLike] = await tx.select().from(photoLikes)
           .where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.voterName, voterName)))
@@ -1801,7 +1831,7 @@ export class DatabaseStorage implements IStorage {
       const userProgress = await this.getQuestProgressByParticipant(participantName);
       const completedChallengesCount = userProgress.filter(p => p.isCompleted).length;
 
-      return allChallenges.map((challenge, index) => {
+      return allChallenges.map((challenge: QuestChallenge, index: number) => {
         let isUnlocked = false;
         let unlockRequirement = '';
 
@@ -2209,12 +2239,12 @@ let storage: IStorage;
 try {
   // Try to use database storage first
   storage = new DatabaseStorage();
-  storage.initialize(); // Initialize the database storage
+  storage.initialize?.(); // Initialize the database storage
 } catch (error) {
   console.warn('Database not available, using memory storage:', error);
   storage = new MemStorage();
   // Ensure memory storage is initialized with default data if it's the primary choice from the start
-  storage.initializeMemoryStorage();
+  storage.initializeMemoryStorage?.();
 }
 
 // Export with fallback logic
