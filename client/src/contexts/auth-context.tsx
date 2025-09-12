@@ -40,32 +40,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (savedToken && savedUser) {
       try {
         const userData = JSON.parse(savedUser);
-        setUser(userData);
-        setToken(savedToken);
         
-        // Verify token validity immediately
+        // Verify token validity before setting user data
         fetch('/api/auth/me', {
           headers: {
             'Authorization': `Bearer ${savedToken}`
           }
         }).then(response => {
-          if (!response.ok) {
+          if (response.ok) {
+            // Token is valid, set user data
+            setUser(userData);
+            setToken(savedToken);
+          } else {
             console.log('Stored token is invalid, clearing auth data');
             localStorage.removeItem("auth_token");
             localStorage.removeItem("auth_user");
             setUser(null);
             setToken(null);
           }
+          setIsLoading(false);
         }).catch(error => {
           console.error('Token validation failed:', error);
+          localStorage.removeItem("auth_token");
+          localStorage.removeItem("auth_user");
+          setUser(null);
+          setToken(null);
+          setIsLoading(false);
         });
       } catch (error) {
         localStorage.removeItem("auth_token");
         localStorage.removeItem("auth_user");
+        setUser(null);
+        setToken(null);
+        setIsLoading(false);
       }
+    } else {
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   }, []);
 
   const login = (userData: User, authToken: string) => {
@@ -106,14 +117,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const handleAuthError = () => {
-    // Clear invalid token and redirect to home
+    console.log('Auth error handler called');
+    // Prevent multiple executions
+    if (!user && !token) {
+      return; // Already cleared
+    }
+    
+    // Clear invalid token and user data
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
     setUser(null);
     setToken(null);
     setError('Vaše relace vypršela. Přihlaste se znovu.');
-    // Clear error after 5 seconds
-    setTimeout(() => setError(null), 5000);
+    
+    // Clear error after 3 seconds and redirect to home
+    setTimeout(() => {
+      setError(null);
+      if (window.location.pathname !== '/') {
+        window.location.replace('/');
+      }
+    }, 3000);
   };
 
   const refreshUserData = async () => {

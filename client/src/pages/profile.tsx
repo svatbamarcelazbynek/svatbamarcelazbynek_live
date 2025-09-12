@@ -273,16 +273,22 @@ export default function Profile() {
     error && (error.message.includes('401') || error.message.includes('Neplatný nebo vypršený token') || error.message.includes('Přihlášení je vyžadováno'))
   );
 
-  // If authentication error, clear auth data and redirect
+  // If authentication error, clear auth data and redirect - run only once
   useEffect(() => {
     if (hasAuthError) {
       console.log('Authentication error detected, cleaning up...');
+      // Set flag to prevent multiple executions
+      const cleanupKey = 'auth_cleanup_in_progress';
+      if (localStorage.getItem(cleanupKey)) {
+        return; // Already cleaning up
+      }
+      
+      localStorage.setItem(cleanupKey, 'true');
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
-      // Redirect to home page after cleanup
-      setTimeout(() => {
-        window.location.href = '/';
-      }, 1000);
+      
+      // Redirect immediately without delay
+      window.location.replace('/');
     }
   }, [hasAuthError]);
 
