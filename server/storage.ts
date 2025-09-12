@@ -345,6 +345,7 @@ export class MemStorage implements IStorage {
   async initializeAdminAccount(): Promise<void> {
     const adminEmail = process.env.ADMIN_EMAIL;
     const adminPassword = process.env.ADMIN_PASSWORD;
+    const forceReset = process.env.ADMIN_FORCE_RESET_ADMIN_PASSWORD === 'true';
 
     if (!adminEmail || !adminPassword) {
       console.log("⚠️ ADMIN_EMAIL or ADMIN_PASSWORD not set in environment variables");
@@ -356,9 +357,29 @@ export class MemStorage implements IStorage {
       const existingAdmin = await this.getAuthUserByEmail(adminEmail);
 
       if (existingAdmin) {
-        console.log(`✅ Admin account already exists: ${adminEmail}`);
-        // Update admin status
-        existingAdmin.isAdmin = true;
+        // Check if password reset is needed
+        const needsPasswordReset = !existingAdmin.passwordHash || forceReset;
+        
+        if (needsPasswordReset) {
+          console.log(`🔄 Resetting password for admin: ${adminEmail}`);
+          const bcrypt = await import("bcryptjs");
+          const passwordHash = await bcrypt.hash(adminPassword, 12);
+          
+          // Update password hash in memory
+          existingAdmin.passwordHash = passwordHash;
+          existingAdmin.isAdmin = true;
+          
+          // Update in auth users map
+          this.authUsers.set(existingAdmin.id, existingAdmin);
+          
+          console.log(`✅ Admin password reset completed for: ${adminEmail}`);
+        } else {
+          console.log(`✅ Admin account already exists: ${adminEmail}`);
+          // Update admin status
+          existingAdmin.isAdmin = true;
+        }
+        
+        console.log(`🔑 Admin can login with email: ${adminEmail}`);
         return;
       }
 
@@ -377,6 +398,7 @@ export class MemStorage implements IStorage {
       admin.isAdmin = true;
 
       console.log(`✅ Created admin account: ${adminEmail}`);
+      console.log(`🔑 Admin can login with email: ${adminEmail}`);
     } catch (error) {
       console.error("Failed to initialize admin account:", error);
     }
@@ -1103,18 +1125,53 @@ export class DatabaseStorage implements IStorage {
   async initializeAdminAccount(): Promise<void> {
     const adminEmail = process.env.ADMIN_EMAIL;
     const adminPassword = process.env.ADMIN_PASSWORD;
+    const forceReset = process.env.ADMIN_FORCE_RESET_ADMIN_PASSWORD === 'true';
 
     if (!adminEmail || !adminPassword) {
       console.log("⚠️ ADMIN_EMAIL or ADMIN_PASSWORD not set in environment variables");
       return;
     }
 
+    console.log(`🔐 Initializing admin account: ${adminEmail}`);
+
     try {
       // Check if admin account already exists
       const existingAdmin = await this.getAuthUserByEmail(adminEmail);
 
       if (existingAdmin) {
-        console.log(`✅ Admin account already exists: ${adminEmail}`);
+        // Always check if the current password works
+        let passwordIsValid = false;
+        if (existingAdmin.passwordHash) {
+          try {
+            const bcrypt = await import("bcryptjs");
+            passwordIsValid = await bcrypt.compare(adminPassword, existingAdmin.passwordHash);
+          } catch (error) {
+            passwordIsValid = false;
+          }
+        }
+
+        // Check if password reset is needed
+        const needsPasswordReset = !existingAdmin.passwordHash || !passwordIsValid || forceReset;
+        
+        if (needsPasswordReset) {
+          console.log(`🔄 Resetting password for admin: ${adminEmail}`);
+          const bcrypt = await import("bcryptjs");
+          const passwordHash = await bcrypt.hash(adminPassword, 12);
+          
+          // Update password hash in database
+          if (db) {
+            // Update the users table with new password hash and admin status
+            const updateResult = await db.update(users)
+              .set({ passwordHash, isAdmin: true })
+              .where(eq(users.email, adminEmail))
+              .returning();
+            
+            
+            console.log(`✅ Admin password reset completed for: ${adminEmail}`);
+          }
+        } else {
+          console.log(`✅ Admin account already exists with valid password: ${adminEmail}`);
+        }
 
         // Update admin status if not already set
         if (!existingAdmin.isAdmin) {
@@ -1125,10 +1182,13 @@ export class DatabaseStorage implements IStorage {
             console.log(`✅ Updated admin status for: ${adminEmail}`);
           }
         }
+        
+        console.log(`🔑 Admin can login with email: ${adminEmail}`);
         return;
       }
 
       // Create new admin account
+      console.log(`👤 Creating new admin account: ${adminEmail}`);
       const bcrypt = await import("bcryptjs");
       const passwordHash = await bcrypt.hash(adminPassword, 12);
 
@@ -1149,6 +1209,7 @@ export class DatabaseStorage implements IStorage {
       }
 
       console.log(`✅ Created admin account: ${adminEmail}`);
+      console.log(`🔑 Admin can login with email: ${adminEmail}`);
     } catch (error) {
       console.error("Failed to initialize admin account:", error);
     }
