@@ -104,7 +104,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
 
   // Reset state when modal opens/closes
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && challengeId) {
       resetUploadState();
     }
   }, [isOpen, challengeId]);
@@ -317,7 +317,11 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     );
   }
 
-  if (!isOpen || !challengeId || !challenge) return null;
+  if (!isOpen || !challengeId) return null;
+  
+  if (!challenge && !challengeLoading) {
+    return null;
+  }
 
   // Main content component
   const MainContent = () => (

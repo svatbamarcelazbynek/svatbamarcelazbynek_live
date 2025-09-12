@@ -245,9 +245,9 @@ export default function PhotoQuest() {
   // Helper function to handle quest click
   const handleQuestClick = (questId: string, isUnlocked: boolean) => {
     if (isUnlocked) {
+      // Prevent any URL changes when opening modal
       setSelectedChallengeId(questId);
       setIsModalOpen(true);
-      // Modal works as overlay without URL change
     }
   };
   
@@ -255,7 +255,6 @@ export default function PhotoQuest() {
   const handleModalClose = () => {
     setIsModalOpen(false);
     setSelectedChallengeId(null);
-    // Modal closes as overlay without URL change
   };
 
   if (challengesLoading || progressLoading || photosLoading) {
