@@ -64,13 +64,13 @@ export async function authenticateUser(req: AuthRequest, res: Response, next: Ne
     const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
 
     if (!token) {
-      return res.status(401).json({ message: "Authentication required" });
+      return res.status(401).json({ message: "Přihlášení je vyžadováno" });
     }
 
     // Verify JWT token
     const payload = verifyToken(token);
     if (!payload) {
-      return res.status(401).json({ message: "Invalid or expired token" });
+      return res.status(401).json({ message: "Neplatný nebo vypršený token" });
     }
 
     try {
@@ -110,7 +110,7 @@ export async function authenticateUser(req: AuthRequest, res: Response, next: Ne
     }
   } catch (error) {
     console.error('Authentication error:', error);
-    return res.status(500).json({ message: "Authentication failed" });
+    return res.status(500).json({ message: "Chyba při ověřování" });
   }
 }
 
@@ -120,7 +120,7 @@ export async function requireAdmin(req: AuthRequest, res: Response, next: NextFu
   await authenticateUser(req, res, () => {
     // Check if user is admin
     if (!req.user?.isAdmin) {
-      return res.status(403).json({ message: "Admin privileges required" });
+      return res.status(403).json({ message: "Vyžadována administrátorská oprávnění" });
     }
     next();
   });

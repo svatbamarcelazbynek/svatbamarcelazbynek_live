@@ -1065,10 +1065,10 @@ export class DatabaseStorage implements IStorage {
   constructor() {
     // Pokud není databáze dostupná, použij memory storage
     if (!db) {
-      console.log(`🔄 Používám in-memory storage místo databáze (${dbName})`);
+      console.log(`🔄 Using in-memory storage instead of database (${dbName})`);
       this.memoryFallback = new MemStorage();
     } else {
-      console.log(`✅ Úspěšně připojen k databázi: ${dbName}`);
+      console.log(`✅ Successfully connected to database: ${dbName}`);
     }
   }
 

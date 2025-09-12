@@ -33,9 +33,17 @@ function validateJwtSecret(): string {
   return secret;
 }
 
-// Validate JWT_SECRET on module load to fail fast
-const JWT_SECRET = validateJwtSecret();
+// JWT configuration - lazy initialization
+let JWT_SECRET: string | null = null;
 const JWT_EXPIRES_IN = '7d'; // 7 days
+
+// Lazy initialization of JWT_SECRET
+function getJwtSecret(): string {
+  if (!JWT_SECRET) {
+    JWT_SECRET = validateJwtSecret();
+  }
+  return JWT_SECRET;
+}
 
 export interface JwtPayload {
   userId: string;
@@ -52,7 +60,7 @@ export function generateToken(payload: { userId: string; email: string; isAdmin?
   }
 
   try {
-    return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+    return jwt.sign(payload, getJwtSecret(), { expiresIn: JWT_EXPIRES_IN });
   } catch (error) {
     console.error('JWT token generation failed:', error);
     throw new Error('Failed to generate authentication token. Please contact system administrator.');
@@ -65,7 +73,7 @@ export function verifyToken(token: string): JwtPayload | null {
   }
 
   try {
-    return jwt.verify(token, JWT_SECRET) as JwtPayload;
+    return jwt.verify(token, getJwtSecret()) as JwtPayload;
   } catch (error) {
     // Log specific error types for debugging (but don't expose details to client)
     if (error instanceof jwt.JsonWebTokenError) {
@@ -103,7 +111,7 @@ export function isTokenExpired(token: string): boolean {
 export function verifyJwtConfiguration(): { isValid: boolean; error?: string } {
   try {
     // Attempt to validate the secret again (should not throw if already loaded)
-    validateJwtSecret();
+    getJwtSecret();
     
     // Test token generation and verification with dummy data
     const testPayload = { userId: 'test', email: 'test@example.com', isAdmin: false };
