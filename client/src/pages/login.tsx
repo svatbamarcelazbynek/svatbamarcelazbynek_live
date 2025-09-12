@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useEffect } from "react";
 import AuthForm from "@/components/auth-form";
 import LoadingSpinner from "@/components/ui/loading-spinner";
+import { AuthErrorBoundary } from "@/components/ui/auth-error-boundary";
 
 export default function LoginPage() {
   const { user, login, isLoading } = useAuth();
@@ -35,10 +36,17 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-love">
       <div className="flex items-center justify-center p-4 pt-24">
-        <AuthForm onSuccess={(userData, token) => {
-          login(userData, token);
-          setLocation("/");
-        }} />
+        <AuthErrorBoundary
+          onAuthError={(error) => {
+            console.error('Login page auth error:', error);
+          }}
+          redirectToLogin={false} // Already on login page
+        >
+          <AuthForm onSuccess={(userData, token) => {
+            login(userData, token);
+            setLocation("/");
+          }} />
+        </AuthErrorBoundary>
       </div>
     </div>
   );
