@@ -35,7 +35,6 @@ function createNeonPool(url: string): Pool {
     // Neon-specific optimizations
     allowExitOnIdle: true, // Allow pool to close when idle
     maxUses: 7500, // Limit connection reuse to prevent long-lived connections
-    maxLifetimeSeconds: 3600, // 1 hour max connection lifetime
     
     // Error handling
     application_name: 'wedding-app',
