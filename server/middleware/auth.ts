@@ -1,10 +1,6 @@
 import { storage } from "../storage";
 import { verifyToken, JwtPayload } from "../utils/jwt";
 import type { Request, Response, NextFunction } from "express";
-import jwt from 'jsonwebtoken'; // Assuming jwt is available in this scope or imported elsewhere
-
-// Define JWT_SECRET, assuming it's globally available or imported
-declare const JWT_SECRET: string;
 
 export interface AuthRequest extends Request {
   user?: {
@@ -71,25 +67,19 @@ export async function authenticateUser(req: AuthRequest, res: Response, next: Ne
       return res.status(401).json({ message: "Přihlášení je vyžadováno" });
     }
 
-    try {
-      const decoded = jwt.verify(token, JWT_SECRET) as any;
-
-      // Check if token is expired
-      if (decoded.exp && decoded.exp < Date.now() / 1000) {
-        console.log('JWT token expired');
-        return res.status(401).json({ message: "Neplatný nebo vypršený token" });
-      }
-
-      req.user = {
-        id: decoded.userId,
-        email: decoded.email,
-        isAdmin: decoded.isAdmin || false
-      };
-      next();
-    } catch (error) {
-      console.error('JWT verification failed:', error);
+    // Use JWT utils for verification
+    const payload = verifyToken(token);
+    if (!payload) {
+      console.log('JWT token verification failed');
       return res.status(401).json({ message: "Neplatný nebo vypršený token" });
     }
+
+    req.user = {
+      id: payload.userId,
+      email: payload.email,
+      isAdmin: payload.isAdmin || false
+    };
+    next();
   } catch (error) {
     console.error('Authentication error:', error);
     return res.status(500).json({ message: "Chyba při ověřování" });
