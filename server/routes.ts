@@ -182,7 +182,7 @@ if (!fs.existsSync(uploadDir)) {
 const upload = multer({
   dest: uploadDir,
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB limit
+    fileSize: 10 * 1024 * 1024, // 10MB limit
     files: 1, // Only allow single file upload
     fieldSize: 1024 * 1024, // 1MB field size limit
   },
