@@ -14,6 +14,7 @@ import { authenticateUser, optionalAuth, requireAdmin, type AuthRequest } from "
 import { generateToken } from "./utils/jwt";
 import { miniGamesStorage } from "./mini-games-storage";
 import { users } from "../shared/schema";
+import crypto from "crypto";
 
 // Enhanced rate limiting middleware with sliding window for fair handling
 interface RateLimitEntry {
@@ -30,7 +31,6 @@ const generateUnauthenticatedIdentifier = (req: any): string => {
   const userAgent = req.get('User-Agent') || '';
   
   // Create a simple hash of user agent to avoid storing full UA strings
-  const crypto = require('crypto');
   const uaHash = crypto.createHash('sha256').update(userAgent).digest('hex').substring(0, 8);
   
   // Use IP + UA hash + session ID if available for better user distinction
