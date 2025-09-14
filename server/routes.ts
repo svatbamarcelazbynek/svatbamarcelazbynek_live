@@ -608,8 +608,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "User email required" });
       }
 
-      // Get all challenges
-      const challenges = await storage.getQuestChallenges();
+      // Get all challenges with unlock status
+      const challenges = await storage.getUnlockedChallenges(userEmail);
 
       // Get user progress for all challenges
       const userProgress = await storage.getQuestProgressByParticipant(userEmail);

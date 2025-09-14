@@ -271,7 +271,7 @@ export default function PhotoQuest() {
   // Separate challenges into categories
   const completedChallenges = challenges.filter(challenge => isQuestCompleted(challenge.id));
   const availableChallenges = challenges.filter(challenge => 
-    !isQuestCompleted(challenge.id) && (challenge as any).isUnlocked !== false
+    !isQuestCompleted(challenge.id) && (challenge as any).isUnlocked === true
   );
   const lockedChallenges = challenges.filter(challenge => 
     !isQuestCompleted(challenge.id) && (challenge as any).isUnlocked === false
