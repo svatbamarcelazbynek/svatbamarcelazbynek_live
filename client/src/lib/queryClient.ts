@@ -178,6 +178,15 @@ export async function apiRequest<T = any>(
       retries
     });
 
+    // Handle 401 errors specifically for token expiration
+    if (response.status === 401 && token) {
+      console.log('Token expired, clearing auth data and reloading');
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("auth_user");
+      window.location.reload();
+      throw new Error("Token expired, refreshing page");
+    }
+
     await throwIfResNotOk(response);
     return response.json();
   } catch (error) {
