@@ -9,12 +9,20 @@ export default function LoginPage() {
   const { user, login, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
-  // Redirect authenticated users to home
+  // Redirect authenticated users to home or intended destination
   useEffect(() => {
-    if (user) {
-      setLocation("/");
+    if (user && !isLoading) {
+      // Check if there's a redirect URL in localStorage or URL params
+      const urlParams = new URLSearchParams(window.location.search);
+      const redirectTo = urlParams.get('redirect') || localStorage.getItem('auth_redirect_after_login') || '/';
+      
+      // Clear redirect URL from localStorage
+      localStorage.removeItem('auth_redirect_after_login');
+      
+      console.log('User authenticated, redirecting to:', redirectTo);
+      setLocation(redirectTo);
     }
-  }, [user, setLocation]);
+  }, [user, isLoading, setLocation]);
 
   if (isLoading) {
     return (
