@@ -92,6 +92,12 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   const [progressLoading, setProgressLoading] = useState(true);
   const [error, setError] = useState<any>(null);
 
+  // Get photos for this challenge (hook must be called before any conditional returns)
+  const { data: challengePhotos = [], isLoading: photosLoading } = useQuery<any[]>({
+    queryKey: [`/api/photos/quest/${challengeId}`],
+    enabled: !!challengeId && isOpen,
+  });
+
   // Direct fetch similar to PhotoQuest component
   useEffect(() => {
     const fetchChallengeData = async () => {
@@ -455,22 +461,16 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     );
   }
 
+  // Get user's uploaded photos for preview
+  const userPhotos = challengePhotos.filter((photo: any) => 
+    photo.uploaderName === user?.email && photo.isVerified
+  );
+
   if (!isOpen || !challengeId) return null;
 
   if (!challenge && !challengeLoading) {
     return null;
   }
-
-  // Get photos for this challenge
-  const { data: challengePhotos = [], isLoading: photosLoading } = useQuery({
-    queryKey: [`/api/photos/quest/${challengeId}`],
-    enabled: !!challengeId && isOpen,
-  });
-
-  // Get user's uploaded photos for preview
-  const userPhotos = challengePhotos.filter((photo: any) => 
-    photo.uploaderName === user?.email && photo.isVerified
-  );
 
   // Main content component
   const MainContent = () => (
@@ -784,10 +784,10 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
           <DialogHeader>
             <DialogTitle className="text-2xl font-display font-bold text-charcoal flex items-center gap-3">
               <Camera className="text-romantic" size={24} />
-              {challenge.title}
+              {challenge?.title || 'Načítání...'}
             </DialogTitle>
             <DialogDescription className="text-charcoal/70 text-base">
-              {challenge.description}
+              {challenge?.description || 'Načítání popisu...'}
             </DialogDescription>
           </DialogHeader>
         <MainContent />
