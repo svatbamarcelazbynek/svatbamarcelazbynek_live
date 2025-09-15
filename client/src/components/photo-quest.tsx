@@ -1,4 +1,3 @@
-
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { Camera, Trophy, Users, Crown, CheckCircle, Lock, Star, MapPin, Heart, Gift, Music } from "lucide-react";
@@ -80,14 +79,14 @@ export default function PhotoQuest() {
   const [completedChallengePhotos, setCompletedChallengePhotos] = useState<Map<string, UserPhoto>>(new Map());
   const [photosLoading, setPhotosLoading] = useState(true);
   const [error, setError] = useState<any>(null);
-  
+
   // Modal state management
   const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Mock user state for conditional fetching - replace with actual auth context
   const user = localStorage.getItem('auth_token'); // Simplified check
-  
+
   // Handle URL routing for deep links to challenges
   useEffect(() => {
     const challengeMatch = location.match(/^\/challenge\/(.+)$/);
@@ -204,7 +203,7 @@ export default function PhotoQuest() {
               const userPhoto = questPhotos.find((photo: UserPhoto) => 
                 photo.uploaderName === quest.participantName && photo.isVerified
               );
-              
+
               if (userPhoto) {
                 photoMap.set(quest.questId, userPhoto);
               }
@@ -251,7 +250,7 @@ export default function PhotoQuest() {
       setIsModalOpen(true);
     }
   };
-  
+
   // Handle modal close
   const handleModalClose = () => {
     setIsModalOpen(false);
@@ -295,7 +294,7 @@ export default function PhotoQuest() {
                   <span className="text-white text-sm font-bold">{completedChallenges.length}</span>
                 </div>
               </div>
-              
+
               {/* Title with better typography */}
               <h1 className="text-5xl md:text-7xl font-display font-bold bg-gradient-to-r from-romantic via-love to-gold bg-clip-text text-transparent mb-4 tracking-tight">
                 Photo Quest
@@ -333,7 +332,7 @@ export default function PhotoQuest() {
 
       {/* Main Content */}
       <div className="px-4 sm:px-8 pb-12 max-w-6xl mx-auto">
-        
+
         {/* Available Challenges Section */}
         {availableChallenges.length > 0 && (
           <div className="mb-12">
@@ -343,60 +342,138 @@ export default function PhotoQuest() {
               </div>
               Odemčené výzvy
             </h2>
-            
-            <div className="grid gap-6">
-              {availableChallenges.map((challenge, index) => {
-                const Icon = getQuestIcon(challenge.title);
 
-                return (
-                  <Card
-                    key={challenge.id}
-                    className="group bg-white/80 backdrop-blur-sm hover:bg-white/95 hover:shadow-xl transition-all duration-300 cursor-pointer border-0 shadow-lg hover:scale-[1.02] overflow-hidden"
-                    onClick={() => handleQuestClick(challenge.id, true)}
-                    data-testid={`challenge-card-${challenge.id}`}
-                  >
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-6">
-                        {/* Modern Challenge Icon */}
-                        <div className="relative">
-                          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-romantic to-love flex items-center justify-center shadow-lg group-hover:shadow-xl transition-shadow">
-                            <Icon className="text-white" size={24} />
+            <div className="grid gap-4 sm:gap-6">
+          {challenges.map((challenge, index) => {
+            const isLocked = challenge.isLocked;
+            const isCompleted = challenge.isCompleted;
+            const userPhotos = completedChallengePhotos.get(challenge.id) ? [completedChallengePhotos.get(challenge.id)!] : [];
+
+            return (
+              <div
+                key={challenge.id}
+                className={`group relative overflow-hidden rounded-2xl transition-all duration-300 ${
+                  isLocked 
+                    ? 'bg-gray-100/80 backdrop-blur-sm border border-gray-200' 
+                    : isCompleted
+                    ? 'bg-green-50/90 backdrop-blur-md border border-green-200'
+                    : 'bg-white/90 backdrop-blur-md border border-white/40 hover:shadow-lg'
+                }`}
+              >
+                <div className="p-4 sm:p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center space-x-4 flex-1">
+                      {/* Icon with points badge */}
+                      <div className="relative flex-shrink-0">
+                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-md ${
+                          isLocked 
+                            ? 'bg-gray-300' 
+                            : isCompleted 
+                            ? 'bg-gradient-to-br from-green-400 to-green-600'
+                            : 'bg-gradient-to-br from-pink-400 to-pink-600'
+                        }`}>
+                          {isCompleted ? (
+                            <div className="w-6 h-6 bg-white rounded-full flex items-center justify-center">
+                              <svg className="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                              </svg>
+                            </div>
+                          ) : (
+                            <Camera className="text-white" size={20} />
+                          )}
+                        </div>
+                        {challenge.points && (
+                          <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-yellow-500 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-sm">
+                            +{challenge.points}
                           </div>
-                          <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-gold rounded-full flex items-center justify-center shadow-md">
-                            <span className="text-white text-xs font-bold">+{challenge.points}</span>
-                          </div>
+                        )}
+                      </div>
+
+                      {/* Title and description */}
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-1 line-clamp-1">
+                          {challenge.title}
+                        </h3>
+                        <p className="text-sm text-gray-600 line-clamp-2">
+                          {challenge.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Status badge */}
+                    <div className="flex-shrink-0 ml-4">
+                      {isCompleted ? (
+                        <div className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium border border-green-200">
+                          ✓ Splněno
+                        </div>
+                      ) : isLocked ? (
+                        <div className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-sm font-medium border border-gray-200">
+                          🔒 Zamčeno
+                        </div>
+                      ) : (
+                        <div className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-sm font-medium border border-blue-200">
+                          Odemčeno
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Photo preview for completed challenges */}
+                  {isCompleted && userPhotos.length > 0 && (
+                    <div className="mb-4 relative">
+                      <div className="flex items-center justify-between">
+                        <div className="flex space-x-2">
+                          {userPhotos.slice(0, 3).map((photo, photoIndex) => (
+                            <div key={photo.id} className="relative">
+                              <OptimizedImage
+                                src={`/uploads/${photo.filename}`}
+                                alt={`Photo for ${challenge.title}`}
+                                className="w-12 h-12 rounded-lg object-cover border-2 border-white shadow-sm"
+                                loading="lazy"
+                              />
+                            </div>
+                          ))}
+                          {userPhotos.length > 3 && (
+                            <div className="w-12 h-12 rounded-lg bg-gray-100 border-2 border-white shadow-sm flex items-center justify-center">
+                              <span className="text-xs font-semibold text-gray-600">+{userPhotos.length - 3}</span>
+                            </div>
+                          )}
                         </div>
 
-                        {/* Challenge Content */}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <h3 className="text-xl font-display font-bold text-charcoal group-hover:text-romantic transition-colors mb-2">
-                                {challenge.title}
-                              </h3>
-                              <p className="text-charcoal/70 text-base leading-relaxed">
-                                {challenge.description}
-                              </p>
-                            </div>
-                            
-                            {/* Status Badge */}
-                            <div className="ml-4 flex-shrink-0">
-                              <div className={`px-4 py-2 rounded-full text-sm font-medium border-2 ${
-                                challenge.isActive 
-                                  ? 'bg-romantic/10 text-romantic border-romantic/20' 
-                                  : 'bg-charcoal/10 text-charcoal/60 border-charcoal/20'
-                              }`}>
-                                {challenge.isActive ? 'Odemčeno' : 'Zamčeno'}
-                              </div>
-                            </div>
+                        {/* Points earned indicator */}
+                        <div className="flex items-center space-x-2">
+                          <div className="bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full text-xs font-medium border border-yellow-200">
+                            +{challenge.points || 10} bodů získáno
                           </div>
                         </div>
                       </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
+                    </div>
+                  )}
+
+                  {/* Action button */}
+                  {!isLocked && (
+                    <div className="flex justify-end">
+                      <GlassButton
+                        onClick={() => handleQuestClick(challenge.id, !isLocked)}
+                        variant={isCompleted ? "outline" : "primary"}
+                        size="sm"
+                        className="text-sm"
+                      >
+                        <Camera size={14} />
+                        {isCompleted ? 'Zobrazit fotky' : 'Začít výzvu'}
+                      </GlassButton>
+                    </div>
+                  )}
+                </div>
+
+                {/* Hover effect */}
+                {!isLocked && (
+                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-transparent via-white/5 to-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
+                )}
+              </div>
+            );
+          })}
+        </div>
           </div>
         )}
 
@@ -409,8 +486,8 @@ export default function PhotoQuest() {
               </div>
               Splněné výzvy
             </h2>
-            
-            <div className="grid gap-6">
+
+            <div className="grid gap-4 sm:gap-6">
               {completedChallenges.map((challenge, index) => {
                 const Icon = getQuestIcon(challenge.title);
                 const completedPhoto = completedChallengePhotos.get(challenge.id);
@@ -456,7 +533,7 @@ export default function PhotoQuest() {
                                 )}
                               </div>
                             </div>
-                            
+
                             {/* Photo Preview and Points */}
                             <div className="ml-4 flex-shrink-0 flex items-center gap-4">
                               {/* Photo Preview */}
@@ -469,7 +546,7 @@ export default function PhotoQuest() {
                                   />
                                 </div>
                               )}
-                              
+
                               {/* Points Earned */}
                               <div className="text-center">
                                 <div className="flex items-center gap-2 bg-gold/20 px-3 py-2 rounded-full">
@@ -499,8 +576,8 @@ export default function PhotoQuest() {
               </div>
               Uzamčené výzvy
             </h2>
-            
-            <div className="grid gap-6">
+
+            <div className="grid gap-4 sm:gap-6">
               {lockedChallenges.map((challenge, index) => {
                 const Icon = getQuestIcon(challenge.title);
                 const unlockRequirement = (challenge as any).unlockRequirement || 'Čeká na odemčení';
@@ -538,7 +615,7 @@ export default function PhotoQuest() {
                                 <span className="text-charcoal/60">{unlockRequirement}</span>
                               </div>
                             </div>
-                            
+
                             {/* Locked Badge */}
                             <div className="ml-4 flex-shrink-0">
                               <div className="px-4 py-2 rounded-full text-sm font-medium bg-charcoal/10 text-charcoal/50 border-2 border-charcoal/20">
@@ -583,7 +660,7 @@ export default function PhotoQuest() {
                   </div>
                   Nejlepší svatební fotografové
                 </h2>
-                
+
                 <div className="space-y-4">
                   {leaderboard.slice(0, 10).map((entry, index) => (
                     <div
@@ -639,7 +716,7 @@ export default function PhotoQuest() {
           </div>
         </div>
       )}
-      
+
       {/* Challenge Modal */}
       <ChallengeModal
         challengeId={selectedChallengeId}
