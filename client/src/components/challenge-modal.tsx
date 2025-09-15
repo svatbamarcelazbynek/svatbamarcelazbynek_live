@@ -361,7 +361,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       queryClient.invalidateQueries({ queryKey: ['/api/user/quest-progress'] });
       queryClient.invalidateQueries({ queryKey: ['/api/quest-challenges'] });
       queryClient.invalidateQueries({ queryKey: ['/api/quest-challenges/all-with-status'] });
-      
+
       // Re-fetch challenge data to get updated status
       setTimeout(() => {
         if (challengeId && isOpen) {
@@ -370,7 +370,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
               const token = localStorage.getItem('auth_token');
               const headers: Record<string, string> = { 'Content-Type': 'application/json' };
               if (token) headers.Authorization = `Bearer ${token}`;
-              
+
               const endpoint = user ? '/api/quest-challenges/all-with-status' : '/api/quest-challenges';
               const response = await fetch(endpoint, { headers, credentials: 'include' });
               if (response.ok) {
@@ -456,10 +456,21 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   }
 
   if (!isOpen || !challengeId) return null;
-  
+
   if (!challenge && !challengeLoading) {
     return null;
   }
+
+  // Get photos for this challenge
+  const { data: challengePhotos = [], isLoading: photosLoading } = useQuery({
+    queryKey: [`/api/photos/quest/${challengeId}`],
+    enabled: !!challengeId && isOpen,
+  });
+
+  // Get user's uploaded photos for preview
+  const userPhotos = challengePhotos.filter((photo: any) => 
+    photo.uploaderName === user?.email && photo.isVerified
+  );
 
   // Main content component
   const MainContent = () => (
