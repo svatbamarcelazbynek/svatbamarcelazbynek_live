@@ -72,6 +72,14 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    // Ignore Eruda dev tools errors
+    if (error.stack?.includes('eruda.js') || error.message.includes('e.set is not a function')) {
+      console.warn('Ignoring Eruda dev tools error:', error.message);
+      // Reset error state to prevent showing error boundary
+      this.setState({ hasError: false, error: undefined, errorInfo: undefined });
+      return;
+    }
+    
     console.error('Error caught by boundary:', error, errorInfo);
     this.setState({ errorInfo });
     
