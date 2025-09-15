@@ -22,7 +22,7 @@ import flowerArchPhoto from "../assets/IMG-20250707-WA0007.jpg";
 import familyPhoto from "../assets/IMG-20250707-WA0010.jpg";
 import portraitPhoto from "../assets/IMG-20250414-WA0019.jpg";
 
-// Define a simple InfoCard component
+// Define components with proper props
 const InfoCard = ({ type, title, content }: { type: 'tip' | 'info' | 'success'; title: string; content: string }) => {
   const colorMap = {
     tip: { bg: 'from-blue-100 to-blue-200', text: 'text-blue-800', icon: '💡' },
@@ -38,6 +38,53 @@ const InfoCard = ({ type, title, content }: { type: 'tip' | 'info' | 'success'; 
         <h4 className={`font-semibold text-lg mb-2 ${text}`}>{title}</h4>
         <p className="text-charcoal/70 text-sm leading-relaxed">{content}</p>
       </div>
+    </div>
+  );
+};
+
+// Points display component with proper props
+const PointsBadge = ({ points, className = "" }: { points: number; className?: string }) => (
+  <div className={`text-center ${className}`}>
+    <div className="flex items-center gap-2 bg-gold/20 px-3 py-2 rounded-full">
+      <Star className="text-gold" size={16} fill="currentColor" />
+      <span className="text-lg font-bold text-gold">+{points}</span>
+    </div>
+    <div className="text-xs text-charcoal/60 mt-1">bodů získáno</div>
+  </div>
+);
+
+// Challenge photo preview component with proper props
+const ChallengePhotoPreview = ({ photo, className = "" }: { photo: UserPhoto; className?: string }) => (
+  <div className={`w-16 h-16 rounded-xl overflow-hidden shadow-lg border-2 border-emerald-200 ${className}`}>
+    <OptimizedImage
+      src={`/uploads/${photo.filename}`}
+      alt="Nahraná fotka"
+      className="w-full h-full object-cover"
+    />
+  </div>
+);
+
+// Challenge status badge component with proper props
+const ChallengeStatusBadge = ({ status, isLocked = false }: { status: 'completed' | 'available' | 'locked'; isLocked?: boolean }) => {
+  if (status === 'completed') {
+    return (
+      <div className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium border border-green-200">
+        ✓ Splněno
+      </div>
+    );
+  }
+  
+  if (status === 'locked' || isLocked) {
+    return (
+      <div className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-sm font-medium border border-gray-200">
+        🔒 Zamčeno
+      </div>
+    );
+  }
+  
+  return (
+    <div className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-sm font-medium border border-blue-200">
+      Odemčeno
     </div>
   );
 };
@@ -402,19 +449,10 @@ export default function PhotoQuest() {
 
                     {/* Status badge */}
                     <div className="flex-shrink-0 ml-4">
-                      {isCompleted ? (
-                        <div className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium border border-green-200">
-                          ✓ Splněno
-                        </div>
-                      ) : isLocked ? (
-                        <div className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-sm font-medium border border-gray-200">
-                          🔒 Zamčeno
-                        </div>
-                      ) : (
-                        <div className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-sm font-medium border border-blue-200">
-                          Odemčeno
-                        </div>
-                      )}
+                      <ChallengeStatusBadge 
+                        status={isCompleted ? 'completed' : isLocked ? 'locked' : 'available'} 
+                        isLocked={isLocked}
+                      />
                     </div>
                   </div>
 
@@ -538,23 +576,11 @@ export default function PhotoQuest() {
                             <div className="ml-4 flex-shrink-0 flex items-center gap-4">
                               {/* Photo Preview */}
                               {completedPhoto && (
-                                <div className="w-16 h-16 rounded-xl overflow-hidden shadow-lg border-2 border-emerald-200">
-                                  <OptimizedImage
-                                    src={`/uploads/${completedPhoto.filename}`}
-                                    alt="Nahraná fotka"
-                                    className="w-full h-full object-cover"
-                                  />
-                                </div>
+                                <ChallengePhotoPreview photo={completedPhoto} />
                               )}
 
                               {/* Points Earned */}
-                              <div className="text-center">
-                                <div className="flex items-center gap-2 bg-gold/20 px-3 py-2 rounded-full">
-                                  <Star className="text-gold" size={16} fill="currentColor" />
-                                  <span className="text-lg font-bold text-gold">+{challenge.points}</span>
-                                </div>
-                                <div className="text-xs text-charcoal/60 mt-1">bodů získáno</div>
-                              </div>
+                              <PointsBadge points={challenge.points || 10} />
                             </div>
                           </div>
                         </div>
