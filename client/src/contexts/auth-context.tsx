@@ -41,7 +41,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const userData = JSON.parse(savedUser);
 
-        // Verify token validity before setting user data
+        // Check if token is expired before making request
+        try {
+          const tokenParts = savedToken.split('.');
+          if (tokenParts.length === 3) {
+            const payload = JSON.parse(atob(tokenParts[1]));
+            const currentTime = Math.floor(Date.now() / 1000);
+            
+            if (payload.exp && payload.exp < currentTime) {
+              // Token is expired
+              console.log('Stored token is expired, clearing auth data');
+              localStorage.removeItem("auth_token");
+              localStorage.removeItem("auth_user");
+              setUser(null);
+              setToken(null);
+              setIsLoading(false);
+              return;
+            }
+          }
+        } catch (tokenError) {
+          console.log('Error parsing token, clearing auth data');
+          localStorage.removeItem("auth_token");
+          localStorage.removeItem("auth_user");
+          setUser(null);
+          setToken(null);
+          setIsLoading(false);
+          return;
+        }
+
+        // Token seems valid, verify with server
         fetch('/api/auth/me', {
           headers: {
             'Authorization': `Bearer ${savedToken}`

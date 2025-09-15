@@ -343,9 +343,10 @@ export const queryClient = new QueryClient({
 
           if (response.status === 401) {
             // Token expired or invalid
+            console.log('Token expired, clearing auth data and reloading');
             localStorage.removeItem("auth_token");
             localStorage.removeItem("auth_user");
-            window.location.reload();
+            window.location.reload();oad();
             return null;
           }
 

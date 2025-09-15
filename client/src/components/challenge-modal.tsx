@@ -92,6 +92,12 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   const [progressLoading, setProgressLoading] = useState(true);
   const [error, setError] = useState<any>(null);
 
+  // Get photos for this challenge (hook must be called before any conditional returns)
+  const { data: challengePhotos = [], isLoading: photosLoading } = useQuery<any[]>({
+    queryKey: [`/api/photos/quest/${challengeId}`],
+    enabled: !!challengeId && isOpen,
+  });
+
   // Direct fetch similar to PhotoQuest component
   useEffect(() => {
     const fetchChallengeData = async () => {
@@ -361,7 +367,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
       queryClient.invalidateQueries({ queryKey: ['/api/user/quest-progress'] });
       queryClient.invalidateQueries({ queryKey: ['/api/quest-challenges'] });
       queryClient.invalidateQueries({ queryKey: ['/api/quest-challenges/all-with-status'] });
-      
+
       // Re-fetch challenge data to get updated status
       setTimeout(() => {
         if (challengeId && isOpen) {
@@ -370,7 +376,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
               const token = localStorage.getItem('auth_token');
               const headers: Record<string, string> = { 'Content-Type': 'application/json' };
               if (token) headers.Authorization = `Bearer ${token}`;
-              
+
               const endpoint = user ? '/api/quest-challenges/all-with-status' : '/api/quest-challenges';
               const response = await fetch(endpoint, { headers, credentials: 'include' });
               if (response.ok) {
@@ -455,8 +461,13 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     );
   }
 
+  // Get user's uploaded photos for preview
+  const userPhotos = challengePhotos.filter((photo: any) => 
+    photo.uploaderName === user?.email && photo.isVerified
+  );
+
   if (!isOpen || !challengeId) return null;
-  
+
   if (!challenge && !challengeLoading) {
     return null;
   }
@@ -769,13 +780,16 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     </Sheet>
   ) : (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Fotografická výzva</DialogTitle>
-          <DialogDescription>
-            {challenge ? `Splňte výzvu: ${challenge.title}` : 'Nahrání a vyhodnocení fotografie'}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto bg-white/95 backdrop-blur-lg border-romantic/20">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-display font-bold text-charcoal flex items-center gap-3">
+              <Camera className="text-romantic" size={24} />
+              {challenge?.title || 'Načítání...'}
+            </DialogTitle>
+            <DialogDescription className="text-charcoal/70 text-base">
+              {challenge?.description || 'Načítání popisu...'}
+            </DialogDescription>
+          </DialogHeader>
         <MainContent />
       </DialogContent>
     </Dialog>

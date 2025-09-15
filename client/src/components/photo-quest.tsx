@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { useLocation } from "wouter";
 import GlassButton from "@/components/ui/glass-button";
 import ChallengeModal from "@/components/challenge-modal";
+import OptimizedImage from "@/components/ui/optimized-image";
 import type { QuestChallenge } from "@shared/schema";
 
 // Helper function to get display name from email
@@ -456,13 +457,27 @@ export default function PhotoQuest() {
                               </div>
                             </div>
                             
-                            {/* Points Earned */}
-                            <div className="ml-4 flex-shrink-0 text-center">
-                              <div className="flex items-center gap-2 bg-gold/20 px-3 py-2 rounded-full">
-                                <Star className="text-gold" size={16} fill="currentColor" />
-                                <span className="text-lg font-bold text-gold">+{challenge.points}</span>
+                            {/* Photo Preview and Points */}
+                            <div className="ml-4 flex-shrink-0 flex items-center gap-4">
+                              {/* Photo Preview */}
+                              {completedPhoto && (
+                                <div className="w-16 h-16 rounded-xl overflow-hidden shadow-lg border-2 border-emerald-200">
+                                  <OptimizedImage
+                                    src={`/uploads/${completedPhoto.filename}`}
+                                    alt="Nahraná fotka"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                              )}
+                              
+                              {/* Points Earned */}
+                              <div className="text-center">
+                                <div className="flex items-center gap-2 bg-gold/20 px-3 py-2 rounded-full">
+                                  <Star className="text-gold" size={16} fill="currentColor" />
+                                  <span className="text-lg font-bold text-gold">+{challenge.points}</span>
+                                </div>
+                                <div className="text-xs text-charcoal/60 mt-1">bodů získáno</div>
                               </div>
-                              <div className="text-xs text-charcoal/60 mt-1">bodů získáno</div>
                             </div>
                           </div>
                         </div>
