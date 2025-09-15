@@ -123,10 +123,6 @@ export default function ChallengePage() {
       }
 
       // Track upload progress s lepším řízením
-      const startTime = Date.now();
-      let progressUpdateInterval: NodeJS.Timeout;
-
-      // Plynulý progress během přípravy
       setCurrentStep("Připravuji soubor...");
       await new Promise(resolve => {
         let prepProgress = 0;
@@ -257,7 +253,7 @@ export default function ChallengePage() {
         // Zobraz konkrétní důvod zamítnutí od AI
         const aiExplanation = data.aiAnalysis || "Fotka nesplnila požadavky úkolu";
         const aiSuggestion = data.suggestedImprovements ? ` ${data.suggestedImprovements}` : "";
-        
+
         toast({
           title: "❌ Fotka neschválena",
           description: `${aiExplanation}${aiSuggestion}`,
@@ -313,16 +309,15 @@ export default function ChallengePage() {
     },
   });
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (file) {
-      // Frontend validation for supported file types
+      // Validate file type
       const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
-
-      if (!allowedTypes.includes(file.type)) {
+      if (!allowedTypes.includes(file.type.toLowerCase())) {
         toast({
-          title: "Nepodporovaný formát souboru",
-          description: `Typ souboru "${file.type}" není podporován. Povolené formáty: JPG, JPEG, PNG`,
+          title: "Neplatný typ souboru",
+          description: "Povolené formáty: JPG, JPEG, PNG",
           variant: "destructive",
         });
         // Clear the file input
@@ -332,7 +327,7 @@ export default function ChallengePage() {
         return;
       }
 
-      // Check file size (5MB limit)
+      // Validate file size (5MB limit)
       const maxSize = 5 * 1024 * 1024; // 5MB
       if (file.size > maxSize) {
         toast({
@@ -347,10 +342,14 @@ export default function ChallengePage() {
         return;
       }
 
-      // Create preview URL (cleanup handled by useEffect)
-      const newPreviewUrl = URL.createObjectURL(file);
-      setPreviewUrl(newPreviewUrl);
       setSelectedFile(file);
+      // Cleanup previous preview URL
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+      // Create new preview URL
+      const url = URL.createObjectURL(file);
+      setPreviewUrl(url);
       setAnalysisResult(null);
       setUploadStage('idle');
       setUploadProgress(0);
@@ -415,10 +414,14 @@ export default function ChallengePage() {
       abortController.abort();
       setAbortController(null);
     }
-    
-    // Reset state (URL cleanup handled by useEffect)
-    setPreviewUrl(null);
+
+    // Reset state
     setSelectedFile(null);
+    // Cleanup preview URL
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setPreviewUrl(null);
     setAnalysisResult(null);
     setUploadStage('idle');
     setUploadProgress(0);
@@ -426,6 +429,22 @@ export default function ChallengePage() {
       fileInputRef.current.value = '';
     }
   };
+
+  // Reset upload state when challenge changes
+  useEffect(() => {
+    setSelectedFile(null);
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setPreviewUrl(null);
+    setUploadStage('idle');
+    setUploadProgress(0);
+    setCurrentStep('');
+    setAnalysisResult(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }, [challengeId]);
 
   // Cleanup preview URL and abort controller on component unmount and when previewUrl changes
   useEffect(() => {
@@ -684,7 +703,7 @@ export default function ChallengePage() {
                         Zrušit
                       </GlassButton>
                     </div>
-                    
+
                     <div className="space-y-4">
                       {/* Image Preview */}
                       <div className="relative">
@@ -698,7 +717,7 @@ export default function ChallengePage() {
                           {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
                         </div>
                       </div>
-                      
+
                       {/* File Info */}
                       <div className="flex items-center gap-3">
                         <span className="text-lg">📎</span>

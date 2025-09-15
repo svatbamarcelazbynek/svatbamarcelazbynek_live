@@ -201,7 +201,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     }
   }, [isOpen, challengeId]);
 
-  // Cleanup preview URL when modal closes
+  // Cleanup preview URL when modal closes or component unmounts
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -211,53 +211,58 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
   }, [previewUrl]);
 
   const resetUploadState = () => {
+    setSelectedFile(null);
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
     }
     setPreviewUrl(null);
-    setSelectedFile(null);
-    setAnalysisResult(null);
     setUploadStage('idle');
     setUploadProgress(0);
     setCurrentStep('');
+    setAnalysisResult(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
-  // Handle file selection
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // Validation
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
-    if (!allowedTypes.includes(file.type)) {
-      toast({
-        title: "Nepodporovaný formát",
-        description: "Povolené formáty: JPG, JPEG, PNG",
-        variant: "destructive",
-      });
-      return;
+  // Funkce pro vytvoření náhledu
+  const createPreviewUrl = (file: File) => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
     }
-
-    const maxSize = 5 * 1024 * 1024; // 5MB
-    if (file.size > maxSize) {
-      toast({
-        title: "Soubor je příliš velký",
-        description: `Maximální velikost: 5MB. Váš soubor: ${(file.size / (1024 * 1024)).toFixed(1)}MB`,
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Create preview and set file
     const newPreviewUrl = URL.createObjectURL(file);
     setPreviewUrl(newPreviewUrl);
-    setSelectedFile(file);
-    setAnalysisResult(null);
-    setUploadStage('idle');
-    setUploadProgress(0);
+  };
+
+  // Handle file selection
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
+      if (!allowedTypes.includes(file.type.toLowerCase())) {
+        toast({
+          title: "Neplatný typ souboru",
+          description: "Povolené formáty: JPG, JPEG, PNG",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate file size (5MB limit, adjusted from original 10MB)
+      const maxSize = 5 * 1024 * 1024; // 5MB
+      if (file.size > maxSize) {
+        toast({
+          title: "Soubor je příliš velký",
+          description: `Maximální velikost: 5MB. Váš soubor: ${(file.size / (1024 * 1024)).toFixed(1)}MB`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setSelectedFile(file);
+      createPreviewUrl(file);
+    }
   };
 
   // Handle camera/gallery actions
@@ -411,7 +416,7 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     return Camera;
   };
 
-  // Handle close
+  // Close modal handler
   const handleClose = () => {
     resetUploadState();
     onClose();
