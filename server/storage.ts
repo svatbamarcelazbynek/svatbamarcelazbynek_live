@@ -98,10 +98,32 @@ export interface IStorage {
   saveUserLevel(level: any): Promise<void>;
   updateUserLevel(level: any): Promise<void>;
   getLevelLeaderboard(): Promise<any[]>;
-  
+
   // Initialization methods
   initialize?(): Promise<void>;
   initializeMemoryStorage?(): void;
+
+  // Admin-specific methods for quest management
+  getAllQuestProgress(): Promise<QuestProgress[]>;
+  bulkUnlockChallenges(criteria: {
+    byPoints?: number;
+    byCategory?: string;
+    byDate?: Date;
+    all?: boolean;
+  }): Promise<{ updated: number; total: number }>;
+  bulkLockChallenges(criteria: {
+    byPoints?: number;
+    byCategory?: string;
+    exceptCompleted?: boolean;
+    all?: boolean;
+  }): Promise<{ updated: number; total: number }>;
+  scheduleUnlock(challengeIds: string[], unlockDate: Date): Promise<{ updated: number; total: number }>;
+  getChallengesByDifficulty(): Promise<{
+    easy: QuestChallenge[];
+    medium: QuestChallenge[];
+    hard: QuestChallenge[];
+    expert: QuestChallenge[];
+  }>;
 }
 
 export class MemStorage implements IStorage {
@@ -359,26 +381,26 @@ export class MemStorage implements IStorage {
       if (existingAdmin) {
         // Check if password reset is needed
         const needsPasswordReset = !existingAdmin.passwordHash || forceReset;
-        
+
         if (needsPasswordReset) {
           console.log(`🔄 Resetting password for admin: ${adminEmail}`);
           const bcrypt = await import("bcryptjs");
           const passwordHash = await bcrypt.hash(adminPassword, 12);
-          
+
           // Update password hash in memory
           existingAdmin.passwordHash = passwordHash;
           existingAdmin.isAdmin = true;
-          
+
           // Update in auth users map
           this.authUsers.set(existingAdmin.id, existingAdmin);
-          
+
           console.log(`✅ Admin password reset completed for: ${adminEmail}`);
         } else {
           console.log(`✅ Admin account already exists: ${adminEmail}`);
           // Update admin status
           existingAdmin.isAdmin = true;
         }
-        
+
         console.log(`🔑 Admin can login with email: ${adminEmail}`);
         return;
       }
@@ -1083,6 +1105,106 @@ export class MemStorage implements IStorage {
       this.initialize();
     }
   }
+
+  // Admin-specific methods for quest management
+  async getAllQuestProgress(): Promise<QuestProgress[]> {
+    return Array.from(this.questProgress.values());
+  }
+
+  // Bulk unlock challenges by criteria
+  async bulkUnlockChallenges(criteria: {
+    byPoints?: number;
+    byCategory?: string;
+    byDate?: Date;
+    all?: boolean;
+  }): Promise<{ updated: number; total: number }> {
+    const challenges = Array.from(this.questChallenges.values());
+    let updated = 0;
+
+    for (const challenge of challenges) {
+      let shouldUpdate = false;
+
+      if (criteria.all) {
+        shouldUpdate = true;
+      } else if (criteria.byPoints && challenge.points === criteria.byPoints) {
+        shouldUpdate = true;
+      } else if (criteria.byCategory && challenge.title.toLowerCase().includes(criteria.byCategory.toLowerCase())) {
+        shouldUpdate = true;
+      } else if (criteria.byDate && challenge.unlockDate && challenge.unlockDate <= criteria.byDate) {
+        shouldUpdate = true;
+      }
+
+      if (shouldUpdate && !challenge.isActive) {
+        // In-memory, just update the flag
+        challenge.isActive = true;
+        updated++;
+      }
+    }
+    return { updated, total: challenges.length };
+  }
+
+  // Bulk lock challenges by criteria
+  async bulkLockChallenges(criteria: {
+    byPoints?: number;
+    byCategory?: string;
+    exceptCompleted?: boolean;
+    all?: boolean;
+  }): Promise<{ updated: number; total: number }> {
+    const challenges = Array.from(this.questChallenges.values());
+    let updated = 0;
+
+    for (const challenge of challenges) {
+      let shouldUpdate = false;
+
+      if (criteria.all) {
+        shouldUpdate = true;
+      } else if (criteria.byPoints && challenge.points === criteria.byPoints) {
+        shouldUpdate = true;
+      } else if (criteria.byCategory && challenge.title.toLowerCase().includes(criteria.byCategory.toLowerCase())) {
+        shouldUpdate = true;
+      }
+
+      if (shouldUpdate && challenge.isActive) {
+        // In-memory, just update the flag
+        challenge.isActive = false;
+        updated++;
+      }
+    }
+    return { updated, total: challenges.length };
+  }
+
+  // Schedule unlock for multiple challenges
+  async scheduleUnlock(challengeIds: string[], unlockDate: Date): Promise<{ updated: number; total: number }> {
+    let updated = 0;
+
+    for (const id of challengeIds) {
+      const challenge = this.questChallenges.get(id);
+      if (challenge) {
+        // In-memory, just update the flag and date
+        challenge.unlockDate = unlockDate;
+        challenge.isActive = false; // Will be unlocked automatically when date comes
+        updated++;
+      }
+    }
+    return { updated, total: challengeIds.length };
+  }
+
+  // Get challenges by difficulty/points
+  async getChallengesByDifficulty(): Promise<{
+    easy: QuestChallenge[];
+    medium: QuestChallenge[];
+    hard: QuestChallenge[];
+    expert: QuestChallenge[];
+  }> {
+    const challenges = Array.from(this.questChallenges.values());
+
+    return {
+      easy: challenges.filter(c => c.points <= 12),
+      medium: challenges.filter(c => c.points > 12 && c.points <= 18),
+      hard: challenges.filter(c => c.points > 18 && c.points <= 22),
+      expert: challenges.filter(c => c.points > 22)
+    };
+  }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1152,12 +1274,12 @@ export class DatabaseStorage implements IStorage {
 
         // Check if password reset is needed
         const needsPasswordReset = !existingAdmin.passwordHash || !passwordIsValid || forceReset;
-        
+
         if (needsPasswordReset) {
           console.log(`🔄 Resetting password for admin: ${adminEmail}`);
           const bcrypt = await import("bcryptjs");
           const passwordHash = await bcrypt.hash(adminPassword, 12);
-          
+
           // Update password hash in database
           if (db) {
             // Update the users table with new password hash and admin status
@@ -1165,8 +1287,8 @@ export class DatabaseStorage implements IStorage {
               .set({ passwordHash, isAdmin: true })
               .where(eq(users.email, adminEmail))
               .returning();
-            
-            
+
+
             console.log(`✅ Admin password reset completed for: ${adminEmail}`);
           }
         } else {
@@ -1182,7 +1304,7 @@ export class DatabaseStorage implements IStorage {
             console.log(`✅ Updated admin status for: ${adminEmail}`);
           }
         }
-        
+
         console.log(`🔑 Admin can login with email: ${adminEmail}`);
         return;
       }
@@ -2205,7 +2327,7 @@ export class DatabaseStorage implements IStorage {
       // Also update user's total experience through level system
       const { levelSystem } = await import("./level-system");
       const currentLevel = await levelSystem.getUserLevel(userId);
-      
+
       console.log(`💰 Added ${points} points to ${userId}. Current total XP: ${currentLevel.experience + points}`);
     } catch (error) {
       console.error('Error adding user points:', error);
@@ -2295,6 +2417,150 @@ export class DatabaseStorage implements IStorage {
     if (!this.memoryFallback) {
       this.memoryFallback = new MemStorage();
       this.memoryFallback.initialize();
+    }
+  }
+
+  // Admin-specific methods for quest management
+  async getAllQuestProgress(): Promise<QuestProgress[]> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const progress = await db.select().from(questProgress);
+      return progress;
+    } catch (error) {
+      console.error("Failed to get all quest progress:", error);
+      return [];
+    }
+  }
+
+  // Bulk unlock challenges by criteria
+  async bulkUnlockChallenges(criteria: {
+    byPoints?: number;
+    byCategory?: string;
+    byDate?: Date;
+    all?: boolean;
+  }): Promise<{ updated: number; total: number }> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const challenges = await db.select().from(questChallenges);
+      let updated = 0;
+
+      for (const challenge of challenges) {
+        let shouldUpdate = false;
+
+        if (criteria.all) {
+          shouldUpdate = true;
+        } else if (criteria.byPoints && challenge.points === criteria.byPoints) {
+          shouldUpdate = true;
+        } else if (criteria.byCategory && challenge.title.toLowerCase().includes(criteria.byCategory.toLowerCase())) {
+          shouldUpdate = true;
+        } else if (criteria.byDate && challenge.unlockDate && challenge.unlockDate <= criteria.byDate) {
+          shouldUpdate = true;
+        }
+
+        if (shouldUpdate && !challenge.isActive) {
+          await db.update(questChallenges).set({ isActive: true }).where(eq(questChallenges.id, challenge.id));
+          updated++;
+        }
+      }
+
+      return { updated, total: challenges.length };
+    } catch (error) {
+      console.error("Failed to bulk unlock challenges:", error);
+      return { updated: 0, total: 0 };
+    }
+  }
+
+  // Bulk lock challenges by criteria
+  async bulkLockChallenges(criteria: {
+    byPoints?: number;
+    byCategory?: string;
+    exceptCompleted?: boolean;
+    all?: boolean;
+  }): Promise<{ updated: number; total: number }> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const challenges = await db.select().from(questChallenges);
+      let updated = 0;
+
+      for (const challenge of challenges) {
+        let shouldUpdate = false;
+
+        if (criteria.all) {
+          shouldUpdate = true;
+        } else if (criteria.byPoints && challenge.points === criteria.byPoints) {
+          shouldUpdate = true;
+        } else if (criteria.byCategory && challenge.title.toLowerCase().includes(criteria.byCategory.toLowerCase())) {
+          shouldUpdate = true;
+        }
+
+        // Skip if challenge has completed progress and exceptCompleted is true
+        if (criteria.exceptCompleted && shouldUpdate) {
+          try {
+            const progress = await this.getAllQuestProgress();
+            const hasCompleted = progress.some(p => p.questId === challenge.id && p.isCompleted);
+            if (hasCompleted) {
+              shouldUpdate = false;
+            }
+          } catch (error) {
+            // Continue with update if we can't check progress
+          }
+        }
+
+        if (shouldUpdate && challenge.isActive) {
+          await db.update(questChallenges).set({ isActive: false }).where(eq(questChallenges.id, challenge.id));
+          updated++;
+        }
+      }
+
+      return { updated, total: challenges.length };
+    } catch (error) {
+      console.error("Failed to bulk lock challenges:", error);
+      return { updated: 0, total: 0 };
+    }
+  }
+
+  // Schedule unlock for multiple challenges
+  async scheduleUnlock(challengeIds: string[], unlockDate: Date): Promise<{ updated: number; total: number }> {
+    try {
+      if (!db) throw new Error("Database not available");
+      let updated = 0;
+
+      for (const id of challengeIds) {
+        const result = await db.update(questChallenges)
+          .set({ unlockDate, isActive: false }) // Ensure isActive is false for scheduled unlocks
+          .where(eq(questChallenges.id, id));
+        if ((result.rowCount ?? 0) > 0) {
+          updated++;
+        }
+      }
+
+      return { updated, total: challengeIds.length };
+    } catch (error) {
+      console.error("Failed to schedule unlock for challenges:", error);
+      return { updated: 0, total: challengeIds.length };
+    }
+  }
+
+  // Get challenges by difficulty/points
+  async getChallengesByDifficulty(): Promise<{
+    easy: QuestChallenge[];
+    medium: QuestChallenge[];
+    hard: QuestChallenge[];
+    expert: QuestChallenge[];
+  }> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const challenges = await db.select().from(questChallenges);
+
+      return {
+        easy: challenges.filter(c => c.points <= 12),
+        medium: challenges.filter(c => c.points > 12 && c.points <= 18),
+        hard: challenges.filter(c => c.points > 18 && c.points <= 22),
+        expert: challenges.filter(c => c.points > 22)
+      };
+    } catch (error) {
+      console.error("Failed to get challenges by difficulty:", error);
+      return { easy: [], medium: [], hard: [], expert: [] };
     }
   }
 }

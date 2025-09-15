@@ -1725,22 +1725,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Admin: Mass control challenges
+  // Admin: Enhanced mass control challenges
   app.post("/api/admin/challenges/mass-unlock", requireAdmin, async (req: AuthRequest, res) => {
     try {
-      const challenges = await storage.getQuestChallenges();
-      let unlockedCount = 0;
-
-      for (const challenge of challenges) {
-        if (!challenge.isActive) {
-          await storage.updateQuestChallenge(challenge.id, { ...challenge, isActive: true });
-          unlockedCount++;
-        }
-      }
+      const { criteria = { all: true } } = req.body;
+      const result = await storage.bulkUnlockChallenges(criteria);
 
       res.json({ 
-        message: `Odemčeno ${unlockedCount} výzev`,
-        unlocked: unlockedCount
+        message: `Odemčeno ${result.updated} ze ${result.total} výzev`,
+        ...result
       });
     } catch (error) {
       console.error("Mass unlock error:", error);
@@ -1750,23 +1743,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/admin/challenges/mass-lock", requireAdmin, async (req: AuthRequest, res) => {
     try {
-      const challenges = await storage.getQuestChallenges();
-      let lockedCount = 0;
-
-      for (const challenge of challenges) {
-        if (challenge.isActive) {
-          await storage.updateQuestChallenge(challenge.id, { ...challenge, isActive: false });
-          lockedCount++;
-        }
-      }
+      const { criteria = { all: true } } = req.body;
+      const result = await storage.bulkLockChallenges(criteria);
 
       res.json({ 
-        message: `Zamčeno ${lockedCount} výzev`,
-        locked: lockedCount
+        message: `Zamčeno ${result.updated} ze ${result.total} výzev`,
+        ...result
       });
     } catch (error) {
       console.error("Mass lock error:", error);
       res.status(500).json({ message: "Chyba při zamykání výzev" });
+    }
+  });
+
+  // Admin: Lock/unlock by difficulty
+  app.post("/api/admin/challenges/mass-unlock-by-difficulty", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { difficulty } = req.body; // 'easy', 'medium', 'hard', 'expert'
+      
+      const pointsMap = {
+        easy: 12,
+        medium: 18,
+        hard: 22,
+        expert: 99
+      };
+
+      const maxPoints = pointsMap[difficulty as keyof typeof pointsMap];
+      if (!maxPoints) {
+        return res.status(400).json({ message: "Neplatná obtížnost" });
+      }
+
+      const challenges = await storage.getQuestChallenges();
+      let updated = 0;
+
+      for (const challenge of challenges) {
+        const shouldUnlock = difficulty === 'expert' ? challenge.points > 22 : challenge.points <= maxPoints;
+        
+        if (shouldUnlock && !challenge.isActive) {
+          await storage.updateQuestChallenge(challenge.id, { ...challenge, isActive: true });
+          updated++;
+        }
+      }
+
+      res.json({ 
+        message: `Odemčeno ${updated} výzev úrovně ${difficulty}`,
+        updated,
+        difficulty
+      });
+    } catch (error) {
+      console.error("Mass unlock by difficulty error:", error);
+      res.status(500).json({ message: "Chyba při odemykání výzev podle obtížnosti" });
+    }
+  });
+
+  // Admin: Schedule unlock for challenges
+  app.post("/api/admin/challenges/schedule-unlock", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { challengeIds, unlockDate } = req.body;
+      
+      if (!Array.isArray(challengeIds) || challengeIds.length === 0) {
+        return res.status(400).json({ message: "Žádné výzvy k naplánování" });
+      }
+
+      if (!unlockDate) {
+        return res.status(400).json({ message: "Datum odemčení je povinné" });
+      }
+
+      const result = await storage.scheduleUnlock(challengeIds, new Date(unlockDate));
+
+      res.json({
+        message: `Naplánováno odemčení ${result.updated} výzev na ${new Date(unlockDate).toLocaleDateString('cs-CZ')}`,
+        ...result
+      });
+    } catch (error) {
+      console.error("Schedule unlock error:", error);
+      res.status(500).json({ message: "Chyba při plánování odemčení" });
+    }
+  });
+
+  // Admin: Get challenges by difficulty
+  app.get("/api/admin/challenges/by-difficulty", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const result = await storage.getChallengesByDifficulty();
+      res.json(result);
+    } catch (error) {
+      console.error("Get challenges by difficulty error:", error);
+      res.status(500).json({ message: "Chyba při načítání výzev podle obtížnosti" });
     }
   });
 
