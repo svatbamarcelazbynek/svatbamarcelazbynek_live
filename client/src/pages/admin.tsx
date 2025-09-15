@@ -57,7 +57,7 @@ const PerformanceMonitor = () => {
 // Admin access control component
 function AdminAccessControl({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  
+
   if (!user) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-rose-50 flex items-center justify-center">
@@ -100,6 +100,13 @@ function AdminPageContent() {
     console.log('Tab clicked:', value);
     setActiveTab(value);
   };
+
+  // Fetch storage info
+  const { data: storageInfo, isLoading: storageLoading } = useQuery({
+    queryKey: ["/api/admin/storage"],
+    refetchOnWindowFocus: true,
+    refetchInterval: 60000, // Obnovuj každých 60 sekund
+  });
 
   // Bulk selection states
   const [selectedChallenges, setSelectedChallenges] = useState<string[]>([]);
@@ -437,6 +444,7 @@ function AdminPageContent() {
     queryClient.invalidateQueries({ queryKey: ["/api/quest-challenges"] });
     queryClient.invalidateQueries({ queryKey: ["/api/photos"] });
     queryClient.invalidateQueries({ queryKey: ["/api/quest-progress"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/admin/storage"] });
     toast({ title: "Data obnovena", description: "Všechna data byla znovu načtena ze serveru" });
   };
 
@@ -596,6 +604,15 @@ function AdminPageContent() {
             >
               <Shield className="h-4 w-4 mr-2" />
               Stav systému
+            </TabsTrigger>
+            <TabsTrigger 
+              value="storage" 
+              data-testid="tab-storage"
+              onClick={() => handleTabChange('storage')}
+              className="cursor-pointer"
+            >
+              <Shield className="h-4 w-4 mr-2" />
+              Úložiště
             </TabsTrigger>
           </TabsList>
 
@@ -1366,6 +1383,100 @@ function AdminPageContent() {
               </Card>
             </div>
           </TabsContent>
+
+          {/* Storage Tab */}
+          <TabsContent value="storage" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Shield className="h-5 w-5" />
+                  Monitoring úložiště
+                </CardTitle>
+                <CardDescription>
+                  Přehled využití úložného prostoru aplikace
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {storageLoading ? (
+                  <div className="text-center py-8">
+                    <div className="text-muted-foreground">Načítání informací o úložišti...</div>
+                  </div>
+                ) : storageInfo ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <Card>
+                        <CardContent className="p-4">
+                          <div className="text-center">
+                            <div className="text-2xl font-bold text-blue-600">
+                              {(storageInfo.uploadsSize / 1024 / 1024).toFixed(1)} MB
+                            </div>
+                            <div className="text-sm text-muted-foreground">Uploads složka</div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <Card>
+                        <CardContent className="p-4">
+                          <div className="text-center">
+                            <div className="text-2xl font-bold text-green-600">
+                              {storageInfo.totalFiles}
+                            </div>
+                            <div className="text-sm text-muted-foreground">Celkem souborů</div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <Card>
+                        <CardContent className="p-4">
+                          <div className="text-center">
+                            <div className="text-2xl font-bold text-purple-600">
+                              {(storageInfo.averageFileSize / 1024).toFixed(1)} KB
+                            </div>
+                            <div className="text-sm text-muted-foreground">Průměrná velikost</div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span>Využití uploads složky:</span>
+                        <span>{(storageInfo.uploadsSize / 1024 / 1024).toFixed(1)} MB</span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div 
+                          className="bg-blue-600 h-2 rounded-full" 
+                          style={{ width: `${Math.min((storageInfo.uploadsSize / (100 * 1024 * 1024)) * 100, 100)}%` }}
+                        ></div>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Orientační využití (max. 100 MB pro optimální výkon)
+                      </div>
+                    </div>
+
+                    {storageInfo.largestFiles && storageInfo.largestFiles.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="font-medium">Největší soubory:</h4>
+                        <div className="space-y-1">
+                          {storageInfo.largestFiles.slice(0, 5).map((file: any, index: number) => (
+                            <div key={index} className="flex justify-between text-xs">
+                              <span className="truncate">{file.name}</span>
+                              <span>{(file.size / 1024).toFixed(1)} KB</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-red-500">
+                    Chyba při načítání dat o úložišti. Zkuste obnovit stránku.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
         </Tabs>
 
         {/* Performance Monitoring */}

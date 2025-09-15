@@ -1106,6 +1106,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  // Storage info endpoint
+  app.get('/api/storage-info', async (req, res) => {
+    try {
+      const fs = await import('fs');
+      const path = await import('path');
+      
+      const uploadsDir = path.join(process.cwd(), 'uploads');
+      
+      if (!fs.existsSync(uploadsDir)) {
+        return res.json({
+          uploadsSize: 0,
+          totalFiles: 0,
+          averageFileSize: 0,
+          largestFiles: []
+        });
+      }
+
+      const files = fs.readdirSync(uploadsDir);
+      let totalSize = 0;
+      const fileSizes: { name: string; size: number }[] = [];
+
+      for (const file of files) {
+        try {
+          const filePath = path.join(uploadsDir, file);
+          const stats = fs.statSync(filePath);
+          if (stats.isFile()) {
+            totalSize += stats.size;
+            fileSizes.push({ name: file, size: stats.size });
+          }
+        } catch (error) {
+          // Skip files that can't be accessed
+          continue;
+        }
+      }
+
+      // Sort by size descending
+      fileSizes.sort((a, b) => b.size - a.size);
+
+      res.json({
+        uploadsSize: totalSize,
+        totalFiles: files.length,
+        averageFileSize: files.length > 0 ? totalSize / files.length : 0,
+        largestFiles: fileSizes.slice(0, 10)
+      });
+    } catch (error) {
+      console.error('Storage info error:', error);
+      res.status(500).json({ error: 'Failed to get storage info' });
+    }
+  });
+
   // Debug endpoint pro diagnostiku
   app.get("/api/debug", async (req, res) => {
     try {
@@ -1118,7 +1168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: new Date().toISOString(),
         environment: {
           nodeEnv: process.env.NODE_ENV,
-          port: process.env.PORT || 5000,
+          port: process.env.PORT || 3000,
           hasGeminiKey: !!process.env.GEMINI_API_KEY,
           hasDatabaseUrl: !!process.env.DATABASE_URL,
           hasJwtSecret: !!process.env.JWT_SECRET
