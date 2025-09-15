@@ -1168,7 +1168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: new Date().toISOString(),
         environment: {
           nodeEnv: process.env.NODE_ENV,
-          port: process.env.PORT || 5000,
+          port: process.env.PORT || 3000,
           hasGeminiKey: !!process.env.GEMINI_API_KEY,
           hasDatabaseUrl: !!process.env.DATABASE_URL,
           hasJwtSecret: !!process.env.JWT_SECRET
