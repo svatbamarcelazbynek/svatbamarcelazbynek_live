@@ -400,18 +400,18 @@ export default function PhotoQuest() {
                       </div>
                     </div>
 
-                    {/* Status badge - zvětšený */}
+                    {/* Status badge */}
                     <div className="flex-shrink-0 ml-4">
                       {isCompleted ? (
-                        <div className="bg-green-100 text-green-700 px-6 py-3 rounded-2xl text-lg font-semibold border border-green-200 shadow-sm">
+                        <div className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium border border-green-200">
                           ✓ Splněno
                         </div>
                       ) : isLocked ? (
-                        <div className="bg-gray-100 text-gray-600 px-6 py-3 rounded-2xl text-lg font-semibold border border-gray-200 shadow-sm">
+                        <div className="bg-gray-100 text-gray-600 px-3 py-1 rounded-full text-sm font-medium border border-gray-200">
                           🔒 Zamčeno
                         </div>
                       ) : (
-                        <div className="bg-blue-50 text-blue-600 px-6 py-3 rounded-2xl text-lg font-semibold border border-blue-200 shadow-sm">
+                        <div className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-sm font-medium border border-blue-200">
                           Odemčeno
                         </div>
                       )}
@@ -422,27 +422,27 @@ export default function PhotoQuest() {
                   {isCompleted && userPhotos.length > 0 && (
                     <div className="mb-4 relative">
                       <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
-                          <div className="flex space-x-2">
-                            {userPhotos.slice(0, 3).map((photo, photoIndex) => (
-                              <div key={photo.id} className="relative">
-                                <OptimizedImage
-                                  src={`/uploads/${photo.filename}`}
-                                  alt={`Photo for ${challenge.title}`}
-                                  className="w-12 h-12 rounded-lg object-cover border-2 border-white shadow-sm"
-                                  loading="lazy"
-                                />
-                              </div>
-                            ))}
-                            {userPhotos.length > 3 && (
-                              <div className="w-12 h-12 rounded-lg bg-gray-100 border-2 border-white shadow-sm flex items-center justify-center">
-                                <span className="text-xs font-semibold text-gray-600">+{userPhotos.length - 3}</span>
-                              </div>
-                            )}
-                          </div>
+                        <div className="flex space-x-2">
+                          {userPhotos.slice(0, 3).map((photo, photoIndex) => (
+                            <div key={photo.id} className="relative">
+                              <OptimizedImage
+                                src={`/uploads/${photo.filename}`}
+                                alt={`Photo for ${challenge.title}`}
+                                className="w-12 h-12 rounded-lg object-cover border-2 border-white shadow-sm"
+                                loading="lazy"
+                              />
+                            </div>
+                          ))}
+                          {userPhotos.length > 3 && (
+                            <div className="w-12 h-12 rounded-lg bg-gray-100 border-2 border-white shadow-sm flex items-center justify-center">
+                              <span className="text-xs font-semibold text-gray-600">+{userPhotos.length - 3}</span>
+                            </div>
+                          )}
+                        </div>
 
-                          {/* Points earned indicator - přesunuto k fotce */}
-                          <div className="bg-yellow-100 text-yellow-700 px-4 py-2 rounded-full text-sm font-semibold border border-yellow-200 shadow-sm">
+                        {/* Points earned indicator */}
+                        <div className="flex items-center space-x-2">
+                          <div className="bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full text-xs font-medium border border-yellow-200">
                             +{challenge.points || 10} bodů získáno
                           </div>
                         </div>
