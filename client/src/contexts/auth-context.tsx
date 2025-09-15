@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (tokenParts.length === 3) {
             const payload = JSON.parse(atob(tokenParts[1]));
             const currentTime = Math.floor(Date.now() / 1000);
-            
+
             if (payload.exp && payload.exp < currentTime) {
               // Token is expired
               console.log('Stored token is expired, clearing auth data');
@@ -74,11 +74,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           headers: {
             'Authorization': `Bearer ${savedToken}`
           }
-        }).then(response => {
+        }).then(async response => {
           if (response.ok) {
-            // Token is valid, set user data
-            setUser(userData);
+            // Get fresh user data from server
+            const freshUserData = await response.json();
+            setUser(freshUserData);
             setToken(savedToken);
+            // Update localStorage with fresh data
+            localStorage.setItem("auth_user", JSON.stringify(freshUserData));
           } else {
             console.log('Stored token is invalid, clearing auth data');
             localStorage.removeItem("auth_token");

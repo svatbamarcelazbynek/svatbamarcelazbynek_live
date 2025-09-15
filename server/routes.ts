@@ -399,6 +399,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/auth/me", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      const userEmail = req.user?.email;
+      if (!userEmail) {
+        return res.status(401).json({ message: "Uživatel nebyl nalezen" });
+      }
+
+      // Get fresh user data from storage
+      const userData = await storage.getAuthUserByEmail(userEmail);
+      if (!userData) {
+        return res.status(404).json({ message: "Uživatelský účet neexistuje" });
+      }
+
+      // Return current user data (excluding password hash)
+      res.json({
+        id: userData.id,
+        email: userData.email,
+        firstName: userData.firstName,
+        lastName: userData.lastName,
+        profileImageUrl: userData.profileImageUrl,
+        isAdmin: userData.isAdmin || false
+      });
+    } catch (error) {
+      console.error("Get user info error:", error);
+      res.status(500).json({ message: "Chyba při načítání uživatelských údajů" });
+    }
+  });
+
   app.post("/api/auth/logout", authenticateUser, async (req: AuthRequest, res) => {
     try {
       // Since we're using JWT tokens, logout is mainly handled client-side
