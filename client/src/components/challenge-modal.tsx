@@ -780,13 +780,16 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
     </Sheet>
   ) : (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Fotografická výzva</DialogTitle>
-          <DialogDescription>
-            {challenge ? `Splňte výzvu: ${challenge.title}` : 'Nahrání a vyhodnocení fotografie'}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto bg-white/95 backdrop-blur-lg border-romantic/20">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-display font-bold text-charcoal flex items-center gap-3">
+              <Camera className="text-romantic" size={24} />
+              {challenge.title}
+            </DialogTitle>
+            <DialogDescription className="text-charcoal/70 text-base">
+              {challenge.description}
+            </DialogDescription>
+          </DialogHeader>
         <MainContent />
       </DialogContent>
     </Dialog>
