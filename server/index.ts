@@ -286,7 +286,7 @@ app.use((req, res, next) => {
 
   // Setup static files in production
   if (process.env.NODE_ENV === "production") {
-    const { serveStatic } = await import("./vite");
+    const { serveStatic } = await import("./serve-static");
     serveStatic(app);
   }
 

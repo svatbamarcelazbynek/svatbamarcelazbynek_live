@@ -1,4 +1,13 @@
-import { log } from "./vite";
+// Local log function to avoid importing from vite.ts
+function log(message: string, source = "secrets") {
+  const formattedTime = new Date().toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  console.log(`${formattedTime} [${source}] ${message}`);
+}
 
 interface RequiredSecret {
   key: string;
