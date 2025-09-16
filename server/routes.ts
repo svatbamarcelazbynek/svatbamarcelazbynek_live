@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import express from "express";
-import { createServer, type Server } from "http";
+// Removed createServer import - routes file should not create servers
 import { storage } from "./storage";
 import { db } from "./db";
 import { z } from "zod";
@@ -2142,6 +2142,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  const httpServer = createServer(app);
-  return httpServer;
+  // Routes file should only register routes, not create servers
+  return;
 }
