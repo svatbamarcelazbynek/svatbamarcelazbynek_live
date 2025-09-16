@@ -838,19 +838,15 @@ export class MemStorage implements IStorage {
     });
 
     return sortedChallenges.map((challenge, index) => {
-      let isUnlocked = false;
+      // Consistent unlock logic: first 10 challenges are always unlocked, others check unlock date
+      const isUnlocked = (challenge.unlockOrder <= 10) || 
+                        (!!challenge.unlockDate && currentTime >= new Date(challenge.unlockDate));
+      
       let unlockRequirement = '';
-
-      // Always unlock first 10 challenges for immediate gameplay
-      if (challenge.unlockOrder <= 10) {
-        isUnlocked = true;
-      }
-      // For remaining challenges, check unlock date
-      else if (challenge.unlockDate) {
-        const unlockTime = new Date(challenge.unlockDate);
-        isUnlocked = currentTime >= unlockTime;
-
-        if (!isUnlocked) {
+      
+      if (!isUnlocked) {
+        if (challenge.unlockDate) {
+          const unlockTime = new Date(challenge.unlockDate);
           const timeUntilUnlock = unlockTime.getTime() - currentTime.getTime();
           const daysUntil = Math.ceil(timeUntilUnlock / (1000 * 60 * 60 * 24));
           const hoursUntil = Math.ceil(timeUntilUnlock / (1000 * 60 * 60));
@@ -862,17 +858,17 @@ export class MemStorage implements IStorage {
           } else {
             unlockRequirement = 'Odemkne se brzy';
           }
-        }
-      } else {
-        // Fallback: unlock based on order
-        // First 5 are always unlocked, others unlock progressively
-        isUnlocked = challenge.unlockOrder <= 5;
-        if (!isUnlocked) {
+        } else {
           unlockRequirement = 'Čeká na harmonogram odemčení';
         }
       }
 
-      return { ...challenge, isUnlocked, unlockRequirement };
+      return { 
+        ...challenge, 
+        isUnlocked, 
+        isLocked: !isUnlocked,
+        unlockRequirement 
+      };
     });
   }
 
