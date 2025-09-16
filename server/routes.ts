@@ -290,7 +290,7 @@ const serviceMonitoringMiddleware = (req: any, res: any, next: any) => {
   next();
 };
 
-export async function registerRoutes(app: Express): Promise<Server> {
+export async function registerRoutes(app: Express): Promise<void> {
   // Serve uploaded photos statically
   app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
