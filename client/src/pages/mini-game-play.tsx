@@ -51,7 +51,7 @@ interface MiniGameScore {
 
 export default function MiniGamePlay() {
   const [, setLocation] = useLocation();
-  const [, params] = useRoute("/mini-games/:gameId");
+  const [, params] = useRoute("/mini-game/:gameId");
   const gameId = params?.gameId;
   const queryClient = useQueryClient();
   const { toast } = useToast();

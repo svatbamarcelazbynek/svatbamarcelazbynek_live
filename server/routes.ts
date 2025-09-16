@@ -2052,6 +2052,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Mini-Games Endpoints
+  app.get("/api/mini-games", async (req, res) => {
+    try {
+      const games = await miniGamesStorage.getMiniGames();
+      res.json(games);
+    } catch (error) {
+      console.error("Failed to get mini-games:", error);
+      res.status(500).json({ message: "Chyba při načítání mini-her" });
+    }
+  });
+
+  app.get("/api/mini-games/:gameId", async (req, res) => {
+    try {
+      const { gameId } = req.params;
+      const game = await miniGamesStorage.getMiniGame(gameId);
+      
+      if (!game) {
+        return res.status(404).json({ message: "Mini-hra nebyla nalezena" });
+      }
+      
+      res.json(game);
+    } catch (error) {
+      console.error("Failed to get mini-game:", error);
+      res.status(500).json({ message: "Chyba při načítání mini-hry" });
+    }
+  });
+
+  app.post("/api/mini-games/:gameId/score", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      const { gameId } = req.params;
+      const { score, maxScore, timeSpent, gameData } = req.body;
+      const userEmail = req.user?.email;
+      const userName = req.user?.firstName || userEmail?.split('@')[0] || 'Anonym';
+
+      if (!userEmail) {
+        return res.status(401).json({ message: "Pro uložení skóre se musíte přihlásit" });
+      }
+
+      if (typeof score !== 'number' || typeof maxScore !== 'number') {
+        return res.status(400).json({ message: "Neplatné skóre" });
+      }
+
+      const savedScore = await miniGamesStorage.saveMiniGameScore({
+        gameId,
+        playerEmail: userEmail,
+        playerName: userName,
+        score,
+        maxScore,
+        timeSpent: timeSpent || null,
+        gameData: gameData || null
+      });
+
+      res.json(savedScore);
+    } catch (error) {
+      console.error("Failed to save mini-game score:", error);
+      res.status(500).json({ message: "Chyba při ukládání skóre" });
+    }
+  });
+
+  app.get("/api/mini-games/:gameId/scores", async (req, res) => {
+    try {
+      const { gameId } = req.params;
+      const limit = Math.min(parseInt(req.query.limit as string) || 10, 50);
+      
+      const allScores = await miniGamesStorage.getMiniGameScores(gameId);
+      const limitedScores = allScores.slice(0, limit);
+      res.json(limitedScores);
+    } catch (error) {
+      console.error("Failed to get mini-game scores:", error);
+      res.status(500).json({ message: "Chyba při načítání skóre" });
+    }
+  });
+
+  app.get("/api/mini-games/:gameId/my-score", authenticateUser, async (req: AuthRequest, res) => {
+    try {
+      const { gameId } = req.params;
+      const userEmail = req.user?.email;
+
+      if (!userEmail) {
+        return res.status(401).json({ message: "Pro zobrazení skóre se musíte přihlásit" });
+      }
+
+      const score = await miniGamesStorage.getPlayerScore(gameId, userEmail);
+      res.json(score);
+    } catch (error) {
+      console.error("Failed to get player score:", error);
+      res.status(500).json({ message: "Chyba při načítání skóre hráče" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
