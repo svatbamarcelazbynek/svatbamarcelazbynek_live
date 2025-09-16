@@ -31,9 +31,16 @@ const LEVEL_REQUIREMENTS: LevelRequirement[] = [
 
 export class LevelSystem {
 
-  async addExperience(userId: string, points: number, reason: string): Promise<void> {
+  async addExperience(userEmail: string, points: number, reason: string): Promise<void> {
     try {
-      const currentLevel = await this.getUserLevel(userId);
+      // Get user ID from email for database operations
+      const user = await storage.getAuthUserByEmail(userEmail);
+      if (!user) {
+        console.error(`User not found for email: ${userEmail}`);
+        return;
+      }
+
+      const currentLevel = await this.getUserLevel(user.id);
       const newExperience = currentLevel.experience + points;
       const newLevelData = this.calculateLevel(newExperience);
       const newLevel = newLevelData.level;
@@ -41,9 +48,10 @@ export class LevelSystem {
       // Check if user leveled up
       const leveledUp = newLevel > currentLevel.level;
 
-      // Update user level with complete data
+      // Update user level with complete data (using user ID)
       await storage.saveUserLevel({
         ...currentLevel,
+        userId: user.id, // Ensure we use the correct user ID
         experience: newExperience,
         level: newLevel,
         title: newLevelData.title,
@@ -51,9 +59,9 @@ export class LevelSystem {
         lastUpdated: new Date()
       });
 
-      // Log the experience gain
+      // Log the experience gain (using email for behavior logs)
       await storage.logUserBehavior({
-        userEmail: userId,
+        userEmail: userEmail,
         actionType: 'experience_gained',
         details: `Získal ${points} XP za ${reason}`,
         pointsEarned: points
@@ -62,15 +70,15 @@ export class LevelSystem {
       // Log level up if it happened
       if (leveledUp) {
         await storage.logUserBehavior({
-          userEmail: userId,
+          userEmail: userEmail,
           actionType: 'level_up',
           details: `Postoupil na level ${newLevel}!`,
           pointsEarned: 0
         });
-        console.log(`🎉 ${userId} leveled up to level ${newLevel}!`);
+        console.log(`🎉 ${userEmail} leveled up to level ${newLevel}!`);
       }
 
-      console.log(`📈 ${userId} gained ${points} XP for ${reason}. New total: ${newExperience} XP (Level ${newLevel})`);
+      console.log(`📈 ${userEmail} gained ${points} XP for ${reason}. New total: ${newExperience} XP (Level ${newLevel})`);
     } catch (error) {
       console.error('Error adding experience:', error);
     }
@@ -96,6 +104,28 @@ export class LevelSystem {
     } catch (error) {
       console.error('Error getting user level:', error);
       return { id: `level_${userId}_${Date.now()}`, userId, level: 1, experience: 0, title: "Svatební nováček" };
+    }
+  }
+
+  async getUserLevelByEmail(userEmail: string): Promise<UserLevel> {
+    try {
+      // Get user ID from email
+      const user = await storage.getAuthUserByEmail(userEmail);
+      if (!user) {
+        throw new Error(`User not found for email: ${userEmail}`);
+      }
+      
+      return await this.getUserLevel(user.id);
+    } catch (error) {
+      console.error('Error getting user level by email:', error);
+      // Fallback: create minimal level data
+      return { 
+        id: `level_unknown_${Date.now()}`, 
+        userId: 'unknown', 
+        level: 1, 
+        experience: 0, 
+        title: "Svatební nováček" 
+      };
     }
   }
 

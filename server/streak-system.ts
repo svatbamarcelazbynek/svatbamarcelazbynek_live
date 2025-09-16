@@ -31,9 +31,16 @@ const DAILY_REWARDS: DailyReward[] = [
 
 export class StreakSystem {
   
-  async updateUserStreak(userId: string, activityType: 'photo' | 'login' | 'challenge'): Promise<any> {
+  async updateUserStreak(userEmail: string, activityType: 'photo' | 'login' | 'challenge'): Promise<any> {
     try {
-      const existingStreak = await this.getUserStreak(userId, activityType);
+      // Get user ID from email for database operations
+      const user = await storage.getAuthUserByEmail(userEmail);
+      if (!user) {
+        console.error(`User not found for email: ${userEmail}`);
+        throw new Error(`User not found: ${userEmail}`);
+      }
+
+      const existingStreak = await this.getUserStreak(user.id, activityType);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       
@@ -44,7 +51,7 @@ export class StreakSystem {
         const lastActivity = new Date(existingStreak.lastActivityDate || existingStreak.lastActivity);
         lastActivity.setHours(0, 0, 0, 0);
         
-        const daysDiff = (today.getTime() - lastActivity.getTime()) / (1000 * 60 * 60 * 24);
+        const daysDiff = Math.floor((today.getTime() - lastActivity.getTime()) / (1000 * 60 * 60 * 24));
         
         if (daysDiff === 0) {
           // Same day, don't update streak
@@ -53,30 +60,34 @@ export class StreakSystem {
           // Consecutive day, increment streak
           currentStreak = existingStreak.currentStreak + 1;
           longestStreak = Math.max(existingStreak.longestStreak, currentStreak);
-        } else {
+        } else if (daysDiff > 1) {
           // Streak broken, start over
           currentStreak = 1;
           longestStreak = existingStreak.longestStreak;
+        } else {
+          // daysDiff < 0 - this shouldn't happen but handle it gracefully
+          console.warn(`Invalid day difference for user ${userEmail}: ${daysDiff}. Maintaining existing streak.`);
+          return existingStreak;
         }
       }
       
       const streakData = {
-        userEmail: userId, // Use userEmail instead of userId to match DatabaseStorage expectation
-        streakType: activityType,
+        userId: user.id, // Use actual user ID for database
         currentStreak,
         longestStreak,
-        lastActivity: new Date()
+        lastActivityDate: new Date(),
+        streakType: activityType
       };
       
       await storage.saveUserStreak(streakData);
       
       // Check for daily rewards
       if (activityType === 'login') {
-        await this.checkDailyReward(userId, currentStreak);
+        await this.checkDailyReward(userEmail, user.id, currentStreak);
       }
       
       return {
-        userId,
+        userId: user.id,
         currentStreak,
         longestStreak,
         lastActivityDate: new Date(),
@@ -97,22 +108,42 @@ export class StreakSystem {
     }
   }
   
-  private async checkDailyReward(userId: string, streakDay: number): Promise<void> {
+  private async checkDailyReward(userEmail: string, userId: string, streakDay: number): Promise<void> {
     try {
+      // Check if user already received daily reward today
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      const existingBehaviorLogs = await storage.getUserBehaviorLogs({ 
+        userEmail: userEmail, 
+        actionType: 'daily_reward',
+        limit: 50 
+      });
+      
+      // Check if there's already a daily reward logged today
+      const todayReward = existingBehaviorLogs.find(log => {
+        const logDate = new Date(log.createdAt);
+        logDate.setHours(0, 0, 0, 0);
+        return logDate.getTime() === today.getTime();
+      });
+      
+      if (todayReward) {
+        console.log(`⏭️ Daily reward already given to ${userEmail} today, skipping`);
+        return;
+      }
+
       const reward = this.getDailyReward(streakDay);
       if (reward) {
-        await storage.addUserPoints(userId, reward.points);
+        await storage.addUserPoints(userId, reward.points); // Use actual user ID for points
         
-        if (reward.bonusItem) {
-          await storage.logUserBehavior({
-            userEmail: userId,
-            actionType: 'daily_reward',
-            details: `Denní odměna den ${streakDay}: ${reward.bonusItem}`,
-            pointsEarned: reward.points
-          });
-        }
+        await storage.logUserBehavior({
+          userEmail: userEmail, // Use email for behavior logging
+          actionType: 'daily_reward',
+          details: `Denní odměna den ${streakDay}${reward.bonusItem ? `: ${reward.bonusItem}` : ''}`,
+          pointsEarned: reward.points
+        });
         
-        console.log(`🎁 Daily reward given to ${userId}: ${reward.points} points (day ${streakDay})`);
+        console.log(`🎁 Daily reward given to ${userEmail}: ${reward.points} points (day ${streakDay})`);
       }
     } catch (error) {
       console.error('Error checking daily reward:', error);

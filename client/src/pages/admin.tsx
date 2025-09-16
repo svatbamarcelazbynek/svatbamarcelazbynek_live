@@ -337,6 +337,101 @@ function AdminPageContent() {
     setIsDialogOpen(true);
   };
 
+  // Enhanced difficulty management
+  const handleToggleChallengesByDifficulty = async (difficulty: 'easy' | 'medium' | 'hard' | 'expert') => {
+    try {
+      const response = await apiRequest(`/api/admin/challenges/mass-unlock-by-difficulty`, {
+        method: "POST",
+        body: JSON.stringify({ difficulty }),
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/quest-challenges"] });
+      toast({ title: "Úspěch", description: response.message });
+    } catch (error: any) {
+      toast({ 
+        title: "Chyba", 
+        description: error.message || `Chyba při ovládání výzev obtížnosti ${difficulty}`,
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Category-based toggle
+  const handleToggleChallengesByCategory = async (category: string) => {
+    try {
+      const response = await apiRequest("/api/admin/challenges/mass-unlock", {
+        method: "POST",
+        body: JSON.stringify({ 
+          criteria: { byCategory: category }
+        }),
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/quest-challenges"] });
+      toast({ title: "Úspěch", description: response.message });
+    } catch (error: any) {
+      toast({ 
+        title: "Chyba", 
+        description: error.message || `Chyba při ovládání výzev kategorie ${category}`,
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Schedule unlock by time
+  const handleScheduleUnlock = async (timeSlot: 'morning' | 'evening' | 'ceremony') => {
+    try {
+      const today = new Date();
+      const weddingDate = new Date('2025-10-11');
+      let targetDate: Date;
+
+      switch (timeSlot) {
+        case 'morning':
+          targetDate = new Date(weddingDate);
+          targetDate.setHours(8, 0, 0, 0);
+          break;
+        case 'evening':
+          targetDate = new Date(weddingDate);
+          targetDate.setHours(18, 0, 0, 0);
+          break;
+        case 'ceremony':
+          targetDate = new Date(weddingDate);
+          targetDate.setHours(14, 0, 0, 0);
+          break;
+        default:
+          targetDate = new Date();
+      }
+
+      // Get challenges that aren't unlocked yet
+      const availableChallenges = challenges.filter(c => !c.isActive);
+      const challengeIds = availableChallenges.slice(0, 5).map(c => c.id); // Schedule first 5
+
+      if (challengeIds.length === 0) {
+        toast({ title: "Info", description: "Žádné výzvy k naplánování" });
+        return;
+      }
+
+      const response = await apiRequest("/api/admin/challenges/schedule-unlock", {
+        method: "POST",
+        body: JSON.stringify({ 
+          challengeIds,
+          unlockDate: targetDate.toISOString()
+        }),
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/quest-challenges"] });
+      toast({ title: "Úspěch", description: response.message });
+    } catch (error: any) {
+      toast({ 
+        title: "Chyba", 
+        description: error.message || `Chyba při plánování odemčení pro ${timeSlot}`,
+        variant: "destructive"
+      });
+    }
+  };
+
   // Bulk selection handlers
   const toggleChallengeSelection = (id: string) => {
     setSelectedChallenges(prev =>
@@ -548,71 +643,89 @@ function AdminPageContent() {
           })}
         </motion.div>
 
-        {/* Main Content Tabs */}
+        {/* Main Content Tabs - Optimized for Mobile */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-6 relative z-10">
+          {/* Mobile Dropdown Selector */}
+          <div className="block md:hidden">
+            <select 
+              value={activeTab} 
+              onChange={(e) => handleTabChange(e.target.value)}
+              className="w-full p-3 border rounded-lg bg-white text-sm font-medium"
+            >
+              <option value="challenges">🏆 Výzvy</option>
+              <option value="photos">📸 Fotky</option>
+              <option value="progress">👥 Pokrok</option>
+              <option value="ai-analytics">👁️ AI Analytics</option>
+              <option value="game-control">⚙️ Hra</option>
+              <option value="system-status">🛡️ Stav systému</option>
+              <option value="storage">💾 Úložiště</option>
+            </select>
+          </div>
+
+          {/* Desktop Tabs */}
+          <TabsList className="hidden md:grid w-full grid-cols-7 relative z-10">
             <TabsTrigger 
               value="challenges" 
               data-testid="tab-challenges"
               onClick={() => handleTabChange('challenges')}
-              className="cursor-pointer"
+              className="cursor-pointer text-xs lg:text-sm"
             >
-              <Trophy className="h-4 w-4 mr-2" />
-              Výzvy
+              <Trophy className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Výzvy</span>
             </TabsTrigger>
             <TabsTrigger 
               value="photos" 
               data-testid="tab-photos"
               onClick={() => handleTabChange('photos')}
-              className="cursor-pointer"
+              className="cursor-pointer text-xs lg:text-sm"
             >
-              <Camera className="h-4 w-4 mr-2" />
-              Fotky
+              <Camera className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Fotky</span>
             </TabsTrigger>
             <TabsTrigger 
               value="progress" 
               data-testid="tab-progress"
               onClick={() => handleTabChange('progress')}
-              className="cursor-pointer"
+              className="cursor-pointer text-xs lg:text-sm"
             >
-              <Users className="h-4 w-4 mr-2" />
-              Pokrok
+              <Users className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Pokrok</span>
             </TabsTrigger>
             <TabsTrigger 
               value="ai-analytics" 
               data-testid="tab-ai-analytics"
               onClick={() => handleTabChange('ai-analytics')}
-              className="cursor-pointer"
+              className="cursor-pointer text-xs lg:text-sm"
             >
-              <Eye className="h-4 w-4 mr-2" />
-              AI Analytics
+              <Eye className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">AI</span>
             </TabsTrigger>
             <TabsTrigger 
               value="game-control" 
               data-testid="tab-game-control"
               onClick={() => handleTabChange('game-control')}
-              className="cursor-pointer"
+              className="cursor-pointer text-xs lg:text-sm"
             >
-              <Settings className="h-4 w-4 mr-2" />
-              Hra
+              <Settings className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Hra</span>
             </TabsTrigger>
             <TabsTrigger 
               value="system-status" 
               data-testid="tab-system-status"
               onClick={() => handleTabChange('system-status')}
-              className="cursor-pointer"
+              className="cursor-pointer text-xs lg:text-sm"
             >
-              <Shield className="h-4 w-4 mr-2" />
-              Stav systému
+              <Shield className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Systém</span>
             </TabsTrigger>
             <TabsTrigger 
               value="storage" 
               data-testid="tab-storage"
               onClick={() => handleTabChange('storage')}
-              className="cursor-pointer"
+              className="cursor-pointer text-xs lg:text-sm"
             >
-              <Shield className="h-4 w-4 mr-2" />
-              Úložiště
+              <Shield className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Úložiště</span>
             </TabsTrigger>
           </TabsList>
 
@@ -790,15 +903,66 @@ function AdminPageContent() {
                       )}
                     </div>
 
-                    {/* Responsive table */}
-                    <div className="overflow-x-auto">
+                    {/* Mobile-optimized challenge cards */}
+                    <div className="block md:hidden space-y-3">
+                      {challenges.map((challenge) => (
+                        <Card key={challenge.id} className="p-4">
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <Checkbox
+                                checked={selectedChallenges.includes(challenge.id)}
+                                onCheckedChange={() => toggleChallengeSelection(challenge.id)}
+                                data-testid={`checkbox-challenge-${challenge.id}`}
+                              />
+                              <div className="flex-1 min-w-0">
+                                <h4 className="font-medium text-sm truncate">{challenge.title}</h4>
+                                <p className="text-xs text-gray-500 mt-1 line-clamp-2">{challenge.description}</p>
+                              </div>
+                            </div>
+                            <Badge variant={challenge.isActive ? "default" : "secondary"} className="text-xs">
+                              {challenge.isActive ? "🔓" : "🔒"}
+                            </Badge>
+                          </div>
+                          
+                          <div className="flex items-center justify-between">
+                            <div className="text-xs text-gray-600">
+                              {challenge.targetPhotos} fotka • {challenge.points} bodů
+                            </div>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleEdit(challenge)}
+                                className="h-8 w-8 p-0"
+                                data-testid={`button-edit-${challenge.id}`}
+                              >
+                                <Edit className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => deleteChallengeMutation.mutate(challenge.id)}
+                                disabled={deleteChallengeMutation.isPending}
+                                className="h-8 w-8 p-0"
+                                data-testid={`button-delete-${challenge.id}`}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden md:block overflow-x-auto">
                       <Table>
                         <TableHeader>
                           <TableRow>
                             <TableHead className="w-12"></TableHead>
                             <TableHead>Název</TableHead>
-                            <TableHead className="hidden md:table-cell">Popis</TableHead>
-                            <TableHead className="hidden sm:table-cell">Fotky/Body</TableHead>
+                            <TableHead className="hidden lg:table-cell">Popis</TableHead>
+                            <TableHead className="hidden lg:table-cell">Fotky/Body</TableHead>
                             <TableHead>Stav</TableHead>
                             <TableHead>Akce</TableHead>
                           </TableRow>
@@ -814,10 +978,10 @@ function AdminPageContent() {
                                 />
                               </TableCell>
                               <TableCell className="font-medium">{challenge.title}</TableCell>
-                              <TableCell className="hidden md:table-cell max-w-xs truncate">
+                              <TableCell className="hidden lg:table-cell max-w-xs truncate">
                                 {challenge.description}
                               </TableCell>
-                              <TableCell className="hidden sm:table-cell">
+                              <TableCell className="hidden lg:table-cell">
                                 {challenge.targetPhotos} / {challenge.points}b
                               </TableCell>
                               <TableCell>
@@ -913,17 +1077,107 @@ function AdminPageContent() {
                       )}
                     </div>
 
-                    {/* Responsive table */}
-                    <div className="overflow-x-auto">
+                    {/* Mobile-optimized photo cards */}
+                    <div className="block md:hidden space-y-3">
+                      {photos.map((photo: any) => (
+                        <Card key={photo.id} className="p-4">
+                          <div className="flex items-start gap-3 mb-3">
+                            <Checkbox
+                              checked={selectedPhotos.includes(photo.id)}
+                              onCheckedChange={() => togglePhotoSelection(photo.id)}
+                              data-testid={`checkbox-photo-${photo.id}`}
+                            />
+                            <img
+                              src={`/uploads/${photo.filename}`}
+                              alt="Náhled"
+                              className="w-16 h-16 object-cover rounded-lg flex-shrink-0"
+                              data-testid={`img-photo-${photo.id}`}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                {photo.isVerified ? (
+                                  <CheckCircle className="h-4 w-4 text-green-500" />
+                                ) : (
+                                  <XCircle className="h-4 w-4 text-red-500" />
+                                )}
+                                <span className="text-xs font-medium">
+                                  {photo.verificationScore}% • {photo.likes} ♥️
+                                </span>
+                              </div>
+                              <p className="text-xs text-gray-600 truncate">
+                                {(() => {
+                                  const userData = users[photo.uploaderName];
+                                  if (userData?.firstName) {
+                                    return userData.lastName 
+                                      ? `${userData.firstName} ${userData.lastName}` 
+                                      : userData.firstName;
+                                  }
+                                  return photo.uploaderName.split('@')[0];
+                                })()}
+                              </p>
+                              <p className="text-xs text-gray-500 mt-1">
+                                {format(new Date(photo.createdAt), "d.M. HH:mm", { locale: cs })}
+                              </p>
+                            </div>
+                          </div>
+                          
+                          <div className="flex items-center justify-between">
+                            <div className="text-xs">
+                              {photo.questId ? (
+                                <Badge variant="outline" className="text-xs">
+                                  {challenges.find((c: QuestChallenge) => c.id === photo.questId)?.title?.substring(0, 15) || "Výzva"}...
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" className="text-xs">Galerie</Badge>
+                              )}
+                            </div>
+                            <div className="flex gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  togglePhotoVerificationMutation.mutate({
+                                    id: photo.id,
+                                    isVerified: !photo.isVerified
+                                  })
+                                }
+                                disabled={togglePhotoVerificationMutation.isPending}
+                                className="h-8 w-8 p-0"
+                                data-testid={`button-verify-${photo.id}`}
+                              >
+                                {photo.isVerified ? (
+                                  <XCircle className="h-3 w-3" />
+                                ) : (
+                                  <CheckCircle className="h-3 w-3" />
+                                )}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => deletePhotoMutation.mutate(photo.id)}
+                                disabled={deletePhotoMutation.isPending}
+                                className="h-8 w-8 p-0"
+                                data-testid={`button-delete-photo-${photo.id}`}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden md:block overflow-x-auto">
                       <Table>
                         <TableHeader>
                           <TableRow>
                             <TableHead className="w-12"></TableHead>
                             <TableHead>Náhled</TableHead>
-                            <TableHead className="hidden md:table-cell">Od</TableHead>
+                            <TableHead className="hidden lg:table-cell">Od</TableHead>
                             <TableHead className="hidden lg:table-cell">Výzva</TableHead>
                             <TableHead>Ověření</TableHead>
-                            <TableHead className="hidden sm:table-cell">Srdíčka</TableHead>
+                            <TableHead className="hidden lg:table-cell">Srdíčka</TableHead>
                             <TableHead className="hidden lg:table-cell">Datum</TableHead>
                             <TableHead>Akce</TableHead>
                           </TableRow>
@@ -942,11 +1196,11 @@ function AdminPageContent() {
                                 <img
                                   src={`/uploads/${photo.filename}`}
                                   alt="Náhled"
-                                  className="w-12 h-12 sm:w-16 sm:h-16 object-cover rounded"
+                                  className="w-12 h-12 lg:w-16 lg:h-16 object-cover rounded"
                                   data-testid={`img-photo-${photo.id}`}
                                 />
                               </TableCell>
-                              <TableCell className="hidden md:table-cell">
+                              <TableCell className="hidden lg:table-cell">
                                 {(() => {
                                   const userData = users[photo.uploaderName];
                                   if (userData?.firstName) {
@@ -973,12 +1227,12 @@ function AdminPageContent() {
                                   ) : (
                                     <XCircle className="h-4 w-4 text-red-500" />
                                   )}
-                                  <span className="text-sm hidden sm:inline">
+                                  <span className="text-sm hidden lg:inline">
                                     {photo.verificationScore}%
                                   </span>
                                 </div>
                               </TableCell>
-                              <TableCell className="hidden sm:table-cell">
+                              <TableCell className="hidden lg:table-cell">
                                 <div className="flex items-center gap-1">
                                   <Heart className="h-4 w-4" />
                                   {photo.likes}
@@ -1194,24 +1448,25 @@ function AdminPageContent() {
 
           {/* Game Control Tab */}
           <TabsContent value="game-control">
-            <div className="grid gap-6 md:grid-cols-2">
-              {/* Mass Challenge Control */}
+            <div className="grid gap-4 lg:gap-6">
+              {/* Enhanced Challenge Control */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
+                  <CardTitle className="flex items-center gap-2 text-lg lg:text-xl">
                     <Settings className="h-5 w-5" />
-                    Hromadné ovládání výzev
+                    Pokročilé ovládání výzev
                   </CardTitle>
-                  <CardDescription>
-                    Rychlé ovládání všech nebo vybraných výzev
+                  <CardDescription className="text-sm">
+                    Hromadné operace a pokročilá správa výzev
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex flex-wrap gap-2">
+                  {/* Basic Controls */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <Button
                       onClick={handleActivateAllChallenges}
                       disabled={massControlMutation.isPending}
-                      className="flex-1"
+                      className="h-11 text-sm"
                       data-testid="button-unlock-all"
                     >
                       <CheckCircle className="h-4 w-4 mr-2" />
@@ -1221,7 +1476,7 @@ function AdminPageContent() {
                       onClick={handleDeactivateAllChallenges}
                       disabled={massControlMutation.isPending}
                       variant="outline"
-                      className="flex-1"
+                      className="h-11 text-sm"
                       data-testid="button-lock-all"
                     >
                       <XCircle className="h-4 w-4 mr-2" />
@@ -1229,32 +1484,129 @@ function AdminPageContent() {
                     </Button>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label>Bodové kategorie</Label>
-                    <div className="flex gap-2">
+                  {/* Difficulty-based Controls */}
+                  <div className="space-y-3">
+                    <Label className="text-sm font-medium">Ovládání podle obtížnosti</Label>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                       <Button
-                        onClick={() => handleToggleChallengesByPoints(25)}
+                        onClick={() => handleToggleChallengesByDifficulty('easy')}
                         variant="outline"
                         size="sm"
-                        data-testid="button-toggle-high-points"
+                        className="text-xs h-9"
+                        data-testid="button-toggle-easy"
                       >
-                        25 bodů (VIP)
+                        🟢 Lehké
+                        <br />
+                        <span className="text-[10px] opacity-70">≤12b</span>
                       </Button>
                       <Button
-                        onClick={() => handleToggleChallengesByPoints(20)}
+                        onClick={() => handleToggleChallengesByDifficulty('medium')}
                         variant="outline"
                         size="sm"
-                        data-testid="button-toggle-medium-points"
+                        className="text-xs h-9"
+                        data-testid="button-toggle-medium"
                       >
-                        20 bodů
+                        🟡 Střední
+                        <br />
+                        <span className="text-[10px] opacity-70">13-18b</span>
                       </Button>
                       <Button
-                        onClick={() => handleToggleChallengesByPoints(15)}
+                        onClick={() => handleToggleChallengesByDifficulty('hard')}
                         variant="outline"
                         size="sm"
-                        data-testid="button-toggle-low-points"
+                        className="text-xs h-9"
+                        data-testid="button-toggle-hard"
                       >
-                        15 bodů a méně
+                        🟠 Těžké
+                        <br />
+                        <span className="text-[10px] opacity-70">19-22b</span>
+                      </Button>
+                      <Button
+                        onClick={() => handleToggleChallengesByDifficulty('expert')}
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-9"
+                        data-testid="button-toggle-expert"
+                      >
+                        🔴 Expert
+                        <br />
+                        <span className="text-[10px] opacity-70">&gt;22b</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Time-based Controls */}
+                  <div className="space-y-3">
+                    <Label className="text-sm font-medium">Časové plánování</Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <Button
+                        onClick={() => handleScheduleUnlock('morning')}
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-9"
+                      >
+                        🌅 Ráno
+                        <br />
+                        <span className="text-[10px] opacity-70">8:00</span>
+                      </Button>
+                      <Button
+                        onClick={() => handleScheduleUnlock('evening')}
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-9"
+                      >
+                        🌆 Večer
+                        <br />
+                        <span className="text-[10px] opacity-70">18:00</span>
+                      </Button>
+                      <Button
+                        onClick={() => handleScheduleUnlock('ceremony')}
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-9"
+                      >
+                        💍 Obřad
+                        <br />
+                        <span className="text-[10px] opacity-70">14:00</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Category-based Controls */}
+                  <div className="space-y-3">
+                    <Label className="text-sm font-medium">Kategorie výzev</Label>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                      <Button
+                        onClick={() => handleToggleChallengesByCategory('přípravy')}
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-9"
+                      >
+                        💄 Přípravy
+                      </Button>
+                      <Button
+                        onClick={() => handleToggleChallengesByCategory('obřad')}
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-9"
+                      >
+                        💒 Obřad
+                      </Button>
+                      <Button
+                        onClick={() => handleToggleChallengesByCategory('oslava')}
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-9"
+                      >
+                        🎉 Oslava
+                      </Button>
+                      <Button
+                        onClick={() => handleToggleChallengesByCategory('foto')}
+                        variant="outline"
+                        size="sm"
+                        className="text-xs h-9"
+                      >
+                        📸 Foto
                       </Button>
                     </div>
                   </div>
