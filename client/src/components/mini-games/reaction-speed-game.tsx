@@ -26,6 +26,7 @@ interface GameSymbol {
 export function ReactionSpeedGame({ gameData, timeLimit, onFinish }: ReactionSpeedGameProps) {
   const [score, setScore] = useState(0);
   const [missed, setMissed] = useState(0);
+  const [timeouts, setTimeouts] = useState(0);
   const [currentSymbol, setCurrentSymbol] = useState<GameSymbol | null>(null);
   const [timeLeft, setTimeLeft] = useState(timeLimit || 30);
   const [gameStarted, setGameStarted] = useState(false);
@@ -61,7 +62,15 @@ export function ReactionSpeedGame({ gameData, timeLimit, onFinish }: ReactionSpe
       setCurrentSymbol(prev => {
         if (prev && prev.id === symbol.id) {
           if (symbol.isTarget) {
-            setMissed(m => m + 1);
+            setTimeouts(t => t + 1);
+            setSymbolHistory(h => [...h, { 
+              symbol: symbol.symbol, 
+              isTarget: symbol.isTarget, 
+              clicked: false, 
+              timestamp: Date.now() 
+            }]);
+          } else {
+            // Non-target symbols that timeout don't count as errors
             setSymbolHistory(h => [...h, { 
               symbol: symbol.symbol, 
               isTarget: symbol.isTarget, 
@@ -117,13 +126,14 @@ export function ReactionSpeedGame({ gameData, timeLimit, onFinish }: ReactionSpe
     setCurrentSymbol(null);
     
     const timeSpent = Math.floor((Date.now() - startTime) / 1000);
-    const accuracy = symbolHistory.length > 0 ? (score / (score + missed)) * 100 : 0;
+    const totalSymbolsShown = score + missed + timeouts;
+    const accuracy = totalSymbolsShown > 0 ? (score / totalSymbolsShown) * 100 : 0;
     
     onFinish({
       score,
       maxScore,
       timeSpent,
-      gameData: { missed, accuracy, symbolHistory }
+      gameData: { missed, timeouts, accuracy, symbolHistory, totalSymbolsShown }
     });
   };
 
@@ -149,6 +159,7 @@ export function ReactionSpeedGame({ gameData, timeLimit, onFinish }: ReactionSpe
   const restartGame = () => {
     setScore(0);
     setMissed(0);
+    setTimeouts(0);
     setCurrentSymbol(null);
     setTimeLeft(timeLimit || 30);
     setGameStarted(false);
@@ -156,7 +167,8 @@ export function ReactionSpeedGame({ gameData, timeLimit, onFinish }: ReactionSpe
     setSymbolHistory([]);
   };
 
-  const accuracy = (score + missed) > 0 ? (score / (score + missed)) * 100 : 0;
+  const totalSymbolsShown = score + missed + timeouts;
+  const accuracy = totalSymbolsShown > 0 ? (score / totalSymbolsShown) * 100 : 0;
 
   return (
     <div className="space-y-6">
