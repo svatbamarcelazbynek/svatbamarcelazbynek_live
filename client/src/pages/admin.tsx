@@ -23,7 +23,7 @@ import { format } from "date-fns";
 import { cs } from "date-fns/locale";
 import { Link } from "wouter";
 import type { QuestChallenge, UploadedPhoto, User, QuestProgress } from "@shared/schema";
-import Navigation from "@/components/navigation";
+// Navigation removed - rendered in App.tsx
 import { BehaviorAnalytics, AiInsightsDisplay, DynamicAiRecommendations } from "@/components/behavior-analytics";
 import SystemStatus from "@/components/system-status";
 import { useAuth } from "@/contexts/auth-context";
@@ -556,7 +556,6 @@ function AdminPageContent() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-50 via-white to-rose-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
-      <Navigation />
       <div className="container mx-auto px-4 py-8 pt-24">
         <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
