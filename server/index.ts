@@ -320,8 +320,14 @@ app.use((req, res, next) => {
 
   // Setup Vite in development mode with both app and server
   if (process.env.NODE_ENV === "development") {
-    const { setupVite } = await import("./vite");
-    await setupVite(app, server);
+    try {
+      // Use dynamic import with variable to prevent esbuild from processing
+      const viteModule = "./vite";
+      const { setupVite } = await import(viteModule);
+      await setupVite(app, server);
+    } catch (error: any) {
+      console.warn("Warning: Vite setup failed, continuing in development mode without HMR:", error.message);
+    }
   }
 })().catch(async (error) => {
   console.error('🚨 Critical startup error:', error);
