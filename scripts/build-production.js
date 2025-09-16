@@ -1,5 +1,7 @@
 import esbuild from 'esbuild';
 import { execSync } from 'child_process';
+import path from 'path';
+import fs from 'fs';
 
 console.log('🏗️  Starting production build...');
 
@@ -7,6 +9,10 @@ try {
   // First, build the client with Vite
   console.log('📦 Building client application...');
   execSync('vite build', { stdio: 'inherit' });
+
+  // Copy shared folder to dist for shared imports
+  console.log('📂 Copying shared folder...');
+  execSync('cp -r shared dist/', { stdio: 'inherit' });
 
   // Then, build the server with esbuild, excluding Vite dependencies
   console.log('🖥️  Building server application...');
@@ -38,6 +44,17 @@ try {
           build.onResolve({ filter: /vite\.config/ }, (args) => {
             console.log(`📤 Externalizing: ${args.path}`);
             return { path: args.path, external: true };
+          });
+
+          // Handle @shared path alias  
+          build.onResolve({ filter: /^@shared/ }, (args) => {
+            let relativePath = args.path.replace('@shared', '../shared');
+            // Add .ts extension if not present
+            if (!relativePath.endsWith('.ts') && !relativePath.endsWith('.js')) {
+              relativePath += '.ts';
+            }
+            const absolutePath = path.resolve(args.resolveDir, relativePath);
+            return { path: absolutePath };
           });
         }
       }

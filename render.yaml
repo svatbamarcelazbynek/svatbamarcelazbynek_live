@@ -4,7 +4,7 @@ services:
     name: svatebni-fotovyzvy
     env: node
     plan: free
-    buildCommand: npm install && npm run build
+    buildCommand: npm install && node scripts/build-production.js
     startCommand: npm run start
     envVars:
       - key: NODE_ENV

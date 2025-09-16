@@ -1,6 +1,7 @@
 {
   "name": "wedding-website-migration-scripts",
   "version": "1.0.0",
+  "type": "module",
   "description": "Scripts pro export/import dat Wedding Website aplikace",
   "scripts": {
     "export": "node export-data.js",
