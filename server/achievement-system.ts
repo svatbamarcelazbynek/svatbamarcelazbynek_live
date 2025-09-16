@@ -168,7 +168,7 @@ export class AchievementSystem {
             progress: achievement.requirement.count
           };
           
-          await this.unlockAchievement(newAchievement);
+          await this.unlockAchievement(newAchievement, userEmail);
           newAchievements.push(newAchievement);
           console.log(`🎉 NEW ACHIEVEMENT UNLOCKED: ${achievement.title} for ${userEmail}`);
         }
@@ -317,10 +317,21 @@ export class AchievementSystem {
     }
   }
 
-  async unlockAchievement(achievement: UserAchievement): Promise<void> {
+  async unlockAchievement(achievement: UserAchievement, userEmail: string): Promise<void> {
     try {
       await storage.saveUserAchievement(achievement);
-      console.log(`🏆 Achievement unlocked: ${achievement.achievementId} for ${achievement.userId}`);
+      
+      // Find the achievement definition to get points
+      const achievementDefinition = ACHIEVEMENTS.find(a => a.id === achievement.achievementId);
+      if (achievementDefinition) {
+        // Award achievement points via level system
+        const { levelSystem } = await import("./level-system");
+        await levelSystem.addExperience(userEmail, achievementDefinition.points, `achievement: ${achievementDefinition.title}`);
+        
+        console.log(`🏆 Achievement unlocked: ${achievementDefinition.title} (+${achievementDefinition.points} XP) for ${userEmail}`);
+      } else {
+        console.log(`🏆 Achievement unlocked: ${achievement.achievementId} for ${achievement.userId}`);
+      }
     } catch (error) {
       console.error('Error unlocking achievement:', error);
     }
