@@ -1,6 +1,17 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
-import { setupVite, serveStatic, log } from "./vite";
+// Dynamic import for Vite functionality to avoid bundling in production
+
+// Local log function to avoid importing from vite.ts
+function log(message: string, source = "express") {
+  const formattedTime = new Date().toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  console.log(`${formattedTime} [${source}] ${message}`);
+}
 import { initializeDefaultChallenges } from "./init-challenges";
 import { initializeDefaultMiniGames } from "./init-mini-games";
 import { testDatabaseConnection, dbName, startDatabaseHealthMonitoring, gracefulDatabaseShutdown, getDatabaseStatus, switchToFallbackDatabase } from "./db";
@@ -274,7 +285,8 @@ app.use((req, res, next) => {
   });
 
   // Setup static files in production
-  if (app.get("env") !== "development") {
+  if (process.env.NODE_ENV === "production") {
+    const { serveStatic } = await import("./vite");
     serveStatic(app);
   }
 
@@ -307,7 +319,8 @@ app.use((req, res, next) => {
   });
 
   // Setup Vite in development mode with both app and server
-  if (app.get("env") === "development") {
+  if (process.env.NODE_ENV === "development") {
+    const { setupVite } = await import("./vite");
     await setupVite(app, server);
   }
 })().catch(async (error) => {
