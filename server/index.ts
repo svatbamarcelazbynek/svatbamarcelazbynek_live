@@ -290,32 +290,76 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
-  const port = parseInt(process.env.PORT || "3000", 10);
+  const preferredPort = parseInt(process.env.PORT || "3000", 10);
   const host = process.env.NODE_ENV === 'production' ? '0.0.0.0' : '0.0.0.0';
 
-  const server = app.listen(port, host, (error?: Error) => {
+  // Function to find available port
+  const findAvailablePort = (startPort: number, maxAttempts: number = 10): Promise<number> => {
+    return new Promise((resolve, reject) => {
+      let currentPort = startPort;
+      let attempts = 0;
+
+      const tryPort = () => {
+        if (attempts >= maxAttempts) {
+          reject(new Error(`Unable to find available port after ${maxAttempts} attempts starting from ${startPort}`));
+          return;
+        }
+
+        const testServer = app.listen(currentPort, host, () => {
+          testServer.close(() => {
+            resolve(currentPort);
+          });
+        });
+
+        testServer.on('error', (error: any) => {
+          if (error.code === 'EADDRINUSE') {
+            console.log(`🔍 Port ${currentPort} is in use, trying port ${currentPort + 1}...`);
+            currentPort++;
+            attempts++;
+            tryPort();
+          } else {
+            reject(error);
+          }
+        });
+      };
+
+      tryPort();
+    });
+  };
+
+  let actualPort: number;
+  try {
+    actualPort = await findAvailablePort(preferredPort);
+    if (actualPort !== preferredPort) {
+      console.log(`⚠️  Preferred port ${preferredPort} was unavailable, using port ${actualPort} instead`);
+    }
+  } catch (error: any) {
+    console.error(`❌ Failed to find available port: ${error.message}`);
+    await gracefulDatabaseShutdown();
+    process.exit(1);
+  }
+
+  const server = app.listen(actualPort, host, (error?: Error) => {
     if (error) {
-      console.error(`❌ Failed to start server on port ${port}:`, error.message);
+      console.error(`❌ Failed to start server on port ${actualPort}:`, error.message);
       process.exit(1);
     }
-    console.log(`✅ Server running on http://${host}:${port}`);
+    console.log(`✅ Server running on http://${host}:${actualPort}`);
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`🌐 Access your application at: http://localhost:${actualPort}`);
+    }
   });
 
   server.on('error', async (error: any) => {
-    if (error.code === 'EADDRINUSE') {
-      console.error(`❌ Port ${port} is already in use. Please stop other processes using this port or set a different PORT environment variable.`);
-      await gracefulDatabaseShutdown();
-      process.exit(1);
-    } else {
-      console.error('❌ Server error:', error);
-      // Try to continue running for non-critical errors
-      if (error.code === 'ECONNRESET' || error.code === 'EPIPE') {
-        console.log('🔄 Connection error, but server continues running');
-        return;
-      }
-      await gracefulDatabaseShutdown();
-      process.exit(1);
+    // Handle non-port-binding errors
+    console.error('❌ Server error:', error);
+    // Try to continue running for non-critical errors
+    if (error.code === 'ECONNRESET' || error.code === 'EPIPE') {
+      console.log('🔄 Connection error, but server continues running');
+      return;
     }
+    await gracefulDatabaseShutdown();
+    process.exit(1);
   });
 
   // Setup Vite in development mode with both app and server
