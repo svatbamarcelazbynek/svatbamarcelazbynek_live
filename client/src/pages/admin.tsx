@@ -1530,7 +1530,7 @@ function AdminPageContent() {
                       >
                         🔴 Expert
                         <br />
-                        <span className="text-[10px] opacity-70">>22b</span>
+                        <span className="text-[10px] opacity-70">&gt;22b</span>
                       </Button>
                     </div>
                   </div>

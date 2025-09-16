@@ -116,13 +116,15 @@ export function MemoryGame({ gameData, timeLimit, onFinish }: MemoryGameProps) {
 
   const finishGame = () => {
     const timeSpent = Math.floor((Date.now() - startTime) / 1000);
-    const score = Math.max(0, totalPairs * 2 - moves + (timeLeft > 0 ? Math.floor(timeLeft / 10) : 0));
+    const timeBonus = timeLimit && timeLeft > 0 ? Math.floor(timeLeft / 10) : 0;
+    const calculatedScore = Math.max(0, totalPairs * 2 - moves + timeBonus);
+    const maxScore = totalPairs * 2 + (timeLimit ? Math.floor(timeLimit / 10) : 0);
     
     onFinish({
-      score: matchedPairs,
-      maxScore: totalPairs,
+      score: calculatedScore,
+      maxScore: maxScore,
       timeSpent,
-      gameData: { moves, matchedPairs }
+      gameData: { moves, matchedPairs, timeBonus }
     });
   };
 

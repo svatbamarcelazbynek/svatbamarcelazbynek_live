@@ -136,11 +136,19 @@ const ACHIEVEMENTS: Achievement[] = [
 
 export class AchievementSystem {
   
-  async checkUserAchievements(userId: string): Promise<UserAchievement[]> {
+  async checkUserAchievements(userEmail: string): Promise<UserAchievement[]> {
     try {
-      console.log(`🏆 Checking achievements for user: ${userId}`);
-      const userProgress = await storage.getUserBehaviorLogs({ userEmail: userId, limit: 1000 });
-      const userAchievements = await this.getUserAchievements(userId);
+      console.log(`🏆 Checking achievements for user: ${userEmail}`);
+      
+      // Get user ID from email for database operations
+      const user = await storage.getAuthUserByEmail(userEmail);
+      if (!user) {
+        console.error(`User not found for email: ${userEmail}`);
+        return [];
+      }
+
+      const userProgress = await storage.getUserBehaviorLogs({ userEmail: userEmail, limit: 1000 });
+      const userAchievements = await this.getUserAchievements(user.id);
       const unlockedIds = userAchievements.map(ua => ua.achievementId);
       const newAchievements: UserAchievement[] = [];
 
@@ -149,12 +157,12 @@ export class AchievementSystem {
       for (const achievement of ACHIEVEMENTS) {
         if (unlockedIds.includes(achievement.id)) continue;
 
-        const progress = await this.calculateProgress(userId, achievement, userProgress);
+        const progress = await this.calculateProgress(userEmail, user.id, achievement, userProgress);
         console.log(`🎯 Achievement "${achievement.id}": ${progress}/${achievement.requirement.count}`);
         
         if (progress >= achievement.requirement.count) {
           const newAchievement = {
-            userId,
+            userId: user.id, // Use actual user ID for database
             achievementId: achievement.id,
             unlockedAt: new Date(),
             progress: achievement.requirement.count
@@ -162,7 +170,7 @@ export class AchievementSystem {
           
           await this.unlockAchievement(newAchievement);
           newAchievements.push(newAchievement);
-          console.log(`🎉 NEW ACHIEVEMENT UNLOCKED: ${achievement.title} for ${userId}`);
+          console.log(`🎉 NEW ACHIEVEMENT UNLOCKED: ${achievement.title} for ${userEmail}`);
         }
       }
 
@@ -174,7 +182,7 @@ export class AchievementSystem {
     }
   }
 
-  private async calculateProgress(userId: string, achievement: Achievement, userProgress: any[]): Promise<number> {
+  private async calculateProgress(userEmail: string, userId: string, achievement: Achievement, userProgress: any[]): Promise<number> {
     const now = new Date();
     let relevantActions = userProgress;
 
@@ -189,7 +197,7 @@ export class AchievementSystem {
         // Check both behavior logs and actual uploaded photos
         try {
           const uploadedPhotos = await storage.getUploadedPhotos();
-          const userPhotos = uploadedPhotos.filter(p => p.uploaderName === userId);
+          const userPhotos = uploadedPhotos.filter(p => p.uploaderName === userEmail);
           const loggedUploads = relevantActions.filter(log => log.actionType === 'photo_upload').length;
           return Math.max(userPhotos.length, loggedUploads);
         } catch (error) {
@@ -199,7 +207,7 @@ export class AchievementSystem {
       case 'complete_challenge':
         // Also check actual quest progress for completed challenges
         try {
-          const questProgress = await storage.getQuestProgressByParticipant(userId);
+          const questProgress = await storage.getQuestProgressByParticipant(userEmail);
           const completedQuests = questProgress.filter(p => p.isCompleted).length;
           const loggedCompletions = relevantActions.filter(log => log.actionType === 'quest_complete').length;
           return Math.max(completedQuests, loggedCompletions);
@@ -212,7 +220,7 @@ export class AchievementSystem {
       
       case 'perfect_quiz':
         try {
-          const quizScores = await storage.getMiniGameScores(userId);
+          const quizScores = await storage.getMiniGameScores(userEmail);
           return quizScores.filter(score => 
             score.gameType === 'trivia' && score.score === score.maxScore
           ).length;
@@ -224,9 +232,9 @@ export class AchievementSystem {
       case 'play_all_games':
         try {
           const allGames = await storage.getMiniGames();
-          const playedGames = await storage.getMiniGameScores(userId);
+          const playedGames = await storage.getMiniGameScores(userEmail);
           const uniqueGames = new Set(playedGames.map(score => score.gameId));
-          console.log(`🎮 User ${userId} played ${uniqueGames.size}/${allGames.length} games`);
+          console.log(`🎮 User ${userEmail} played ${uniqueGames.size}/${allGames.length} games`);
           return uniqueGames.size >= allGames.length ? 1 : 0;
         } catch (error) {
           console.warn('Error checking game completion for achievement:', error);
@@ -240,7 +248,15 @@ export class AchievementSystem {
               return null;
             }
           }).filter(Boolean));
-          return uniqueGameTypes.size >= 5 ? 1 : 0; // Assume 5 different game types
+          
+          // Dynamically check against actual number of games available
+          try {
+            const allGames = await storage.getMiniGames();
+            return uniqueGameTypes.size >= allGames.length ? 1 : 0;
+          } catch {
+            // Final fallback: assume minimum viable game set
+            return uniqueGameTypes.size >= 3 ? 1 : 0;
+          }
         }
       
       case 'upload_early':
@@ -272,7 +288,7 @@ export class AchievementSystem {
         try {
           // Find user's most liked photo
           const userPhotos = await storage.getUploadedPhotos();
-          const userPhotosByEmail = userPhotos.filter(p => p.uploaderName === userId);
+          const userPhotosByEmail = userPhotos.filter(p => p.uploaderName === userEmail);
           if (userPhotosByEmail.length === 0) return 0;
           
           const maxLikes = Math.max(...userPhotosByEmail.map(p => p.likes || 0));
