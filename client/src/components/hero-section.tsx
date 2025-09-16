@@ -1,4 +1,4 @@
-import floralBackground from '../assets/floral-background.png';
+import familyPhoto from '@assets/IMG-20250707-WA0010_1758047841010.jpg';
 import logoMZ from '../assets/logomz_transparent.png';
 import { Link } from "wouter";
 import GlassButton from "@/components/ui/glass-button";
@@ -10,7 +10,7 @@ export default function HeroSection() {
       <div 
         className="fixed inset-0 z-0"
         style={{
-          backgroundImage: `url(${floralBackground})`,
+          backgroundImage: `url(${familyPhoto})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
         }}
