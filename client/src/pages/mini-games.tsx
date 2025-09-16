@@ -4,7 +4,7 @@ import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import GlassButton from "@/components/ui/glass-button";
-import Navigation from "@/components/navigation";
+// Navigation removed - rendered in App.tsx
 import { 
   Trophy, 
   Clock, 
@@ -90,7 +90,6 @@ export default function MiniGames() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blush via-cream to-sage">
-      <Navigation />
       <div className="max-w-6xl mx-auto space-y-12 p-4 md:p-8 pt-20 md:pt-24">
         
         {/* Hero Section */}
