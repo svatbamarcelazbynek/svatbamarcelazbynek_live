@@ -227,13 +227,10 @@ export default function ChallengeModal({ challengeId, isOpen, onClose }: Challen
 
   // Funkce pro vytvoření náhledu
   const createPreviewUrl = (file: File) => {
-    console.log('🖼️ Creating preview for file:', file.name, file.size, file.type);
     if (previewUrl) {
-      console.log('🗑️ Revoking existing preview URL:', previewUrl);
       URL.revokeObjectURL(previewUrl);
     }
     const newPreviewUrl = URL.createObjectURL(file);
-    console.log('✅ Created new preview URL:', newPreviewUrl);
     setPreviewUrl(newPreviewUrl);
   };
 

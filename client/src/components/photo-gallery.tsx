@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Upload, Heart, Camera, Images, Maximize2, Minimize2, X, Lock, LogIn, MessageCircle, Share, MoreHorizontal, Globe, ChevronDown, Send, Download, Flag, Facebook, Twitter, MessageSquare } from "lucide-react";
+import { Upload, Heart, Camera, Images, Maximize2, Minimize2, X, Lock, LogIn, MessageCircle, Share, MoreHorizontal, Globe, ChevronDown, Send, Download, Flag, Facebook, Twitter, MessageSquare, Filter } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,6 +62,8 @@ export default function PhotoGallery() {
   const [showComments, setShowComments] = useState(false);
   // Initialize comment inputs for each photo (important if photo list is dynamic)
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
+  // Gallery filtering state
+  const [filterType, setFilterType] = useState<'all' | 'completed' | 'uncompleted'>('all');
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user, isLoading: authLoading } = useAuth();
@@ -147,9 +149,15 @@ export default function PhotoGallery() {
     queryKey: ["/api/quest-challenges"],
   });
 
+  // Get quest progress data for filtering
+  const { data: questProgressData } = useQuery({
+    queryKey: ["/api/quest-progress"],
+  });
+
   const photos = ((photoData as any)?.photos || photoData || []) as ExtendedPhoto[];
   const users = (photoData as any)?.users || {};
   const challenges = (challengesData || []) as any[];
+  const questCompletionStatus = (questProgressData || {}) as Record<string, boolean>;
 
 
   // Add quest title to photos
@@ -157,6 +165,40 @@ export default function PhotoGallery() {
     ...photo,
     questTitle: photo.questId ? challenges.find(c => c.id === photo.questId)?.title : undefined
   }));
+
+  // Helper function to categorize photos based on quest completion status
+  const getPhotoCategory = (photo: ExtendedPhoto) => {
+    if (!photo.questId) return 'general'; // Photos not associated with any quest
+    
+    // Check if this quest is completed using the aggregated completion status
+    const questCompleted = questCompletionStatus[photo.questId] === true;
+    
+    return questCompleted ? 'completed' : 'uncompleted';
+  };
+
+  // Filter photos based on selected filter type
+  const filteredPhotos = photosWithQuestInfo.filter(photo => {
+    if (filterType === 'all') return true;
+    
+    const category = getPhotoCategory(photo);
+    
+    if (filterType === 'completed') {
+      return category === 'completed';
+    }
+    
+    if (filterType === 'uncompleted') {
+      return category === 'uncompleted' || category === 'general';
+    }
+    
+    return true;
+  });
+
+  // Get counts for filter buttons
+  const photoCounts = {
+    all: photosWithQuestInfo.length,
+    completed: photosWithQuestInfo.filter(photo => getPhotoCategory(photo) === 'completed').length,
+    uncompleted: photosWithQuestInfo.filter(photo => ['uncompleted', 'general'].includes(getPhotoCategory(photo))).length
+  };
 
   // Get comments for selected photo
   const { data: comments = [], isLoading: commentsLoading } = useQuery({
@@ -742,8 +784,46 @@ export default function PhotoGallery() {
 
 
 
+        {/* Filter Tabs */}
+        <Card className="bg-white rounded-lg shadow-sm mb-4">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Filter size={20} className="text-gray-600" />
+                <span className="text-gray-900 font-medium">Filtrovat fotky</span>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <GlassButton
+                variant={filterType === 'all' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setFilterType('all')}
+                data-testid="filter-all"
+              >
+                Všechny ({photoCounts.all})
+              </GlassButton>
+              <GlassButton
+                variant={filterType === 'completed' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setFilterType('completed')}
+                data-testid="filter-completed"
+              >
+                Splněné výzvy ({photoCounts.completed})
+              </GlassButton>
+              <GlassButton
+                variant={filterType === 'uncompleted' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setFilterType('uncompleted')}
+                data-testid="filter-uncompleted"
+              >
+                Nesplněné výzvy ({photoCounts.uncompleted})
+              </GlassButton>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Facebook-style Photo Posts */}
-        {photosWithQuestInfo.length === 0 ? (
+        {filteredPhotos.length === 0 ? (
           <div className="text-center py-16">
             <div className="bg-white rounded-lg shadow-sm p-8">
               <Images size={64} className="mx-auto text-gray-400 mb-4" />
@@ -753,7 +833,7 @@ export default function PhotoGallery() {
           </div>
         ) : (
           <div className="space-y-4 pb-8">
-            {photosWithQuestInfo.map((photo) => (
+            {filteredPhotos.map((photo) => (
               <Card key={photo.id} className="bg-white rounded-lg shadow-sm overflow-hidden">
                 {/* Post Header */}
                 <div className="p-4 border-b border-gray-100">

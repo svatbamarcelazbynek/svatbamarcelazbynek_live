@@ -666,6 +666,30 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Quest Progress Endpoint (for gallery filtering - aggregated data only)
+  app.get("/api/quest-progress", async (req, res) => {
+    try {
+      const questProgress = await storage.getAllQuestProgress();
+      
+      // Return only aggregated completion status per quest (no PII)
+      const questCompletionStatus = questProgress.reduce((acc, progress) => {
+        if (!acc[progress.questId]) {
+          acc[progress.questId] = false;
+        }
+        // If any participant completed this quest, mark it as completed
+        if (progress.isCompleted) {
+          acc[progress.questId] = true;
+        }
+        return acc;
+      }, {} as Record<string, boolean>);
+
+      res.json(questCompletionStatus);
+    } catch (error) {
+      console.error("Failed to get quest progress:", error);
+      res.status(500).json({ message: "Chyba při načítání pokroku výzev" });
+    }
+  });
+
   // Photos Endpoints
   app.get("/api/photos", optionalAuth, async (req: AuthRequest, res) => {
     try {
