@@ -392,8 +392,25 @@ export default function PhotoQuest() {
 
             <div className="grid gap-4 sm:gap-6">
           {challenges.map((challenge, index) => {
-            const isLocked = challenge.isLocked;
-            const isCompleted = challenge.isCompleted;
+            // Use backend-provided flags when available, or compute using same logic as backend
+            const backendIsLocked = (challenge as any).isLocked;
+            const backendIsUnlocked = (challenge as any).isUnlocked;
+            
+            let isLocked = false;
+            if (user && backendIsLocked !== undefined) {
+              // For authenticated users, trust backend-provided lock status
+              isLocked = Boolean(backendIsLocked);
+            } else if (user && backendIsUnlocked !== undefined) {
+              // Fallback to using isUnlocked flag
+              isLocked = !Boolean(backendIsUnlocked);
+            } else {
+              // For non-authenticated users or missing flags, compute using same logic as backend
+              const isUnlocked = (challenge.unlockOrder <= 10) || 
+                               (!!challenge.unlockDate && Date.now() >= new Date(challenge.unlockDate).getTime());
+              isLocked = !isUnlocked;
+            }
+            
+            const isCompleted = (challenge as any).userProgress?.isCompleted || false;
             const userPhotos = completedChallengePhotos.get(challenge.id) ? [completedChallengePhotos.get(challenge.id)!] : [];
 
             return (
@@ -451,7 +468,7 @@ export default function PhotoQuest() {
                     <div className="flex-shrink-0 ml-4">
                       <ChallengeStatusBadge 
                         status={isCompleted ? 'completed' : isLocked ? 'locked' : 'available'} 
-                        isLocked={isLocked}
+                        isLocked={Boolean(isLocked)}
                       />
                     </div>
                   </div>
@@ -467,7 +484,6 @@ export default function PhotoQuest() {
                                 src={`/uploads/${photo.filename}`}
                                 alt={`Photo for ${challenge.title}`}
                                 className="w-12 h-12 rounded-lg object-cover border-2 border-white shadow-sm"
-                                loading="lazy"
                               />
                             </div>
                           ))}
