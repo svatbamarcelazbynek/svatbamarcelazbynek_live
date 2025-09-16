@@ -325,8 +325,12 @@ app.use((req, res, next) => {
       const viteModule = "./vite";
       const { setupVite } = await import(viteModule);
       await setupVite(app, server);
+      console.log("✅ Vite dev server successfully mounted");
     } catch (error: any) {
-      console.warn("Warning: Vite setup failed, continuing in development mode without HMR:", error.message);
+      console.error("❌ CRITICAL: Vite setup failed - frontend will not be served!");
+      console.error("Full error:", error);
+      console.error("Stack trace:", error.stack);
+      console.log("🔧 Frontend serving is broken - mini-games and other pages will show 404 errors");
     }
   }
 })().catch(async (error) => {

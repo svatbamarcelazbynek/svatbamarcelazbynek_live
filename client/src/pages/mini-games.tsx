@@ -198,7 +198,7 @@ export default function MiniGames() {
                       variant="primary"
                       size="md"
                       className="w-full"
-                      onClick={() => setLocation(`/mini-games/${game.id}`)}
+                      onClick={() => setLocation(`/mini-game/${game.id}`)}
                       data-testid={`button-play-${game.gameType}`}
                     >
                       <GamepadIcon size={16} />
