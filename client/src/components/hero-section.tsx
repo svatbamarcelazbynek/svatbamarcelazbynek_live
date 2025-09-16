@@ -1,4 +1,4 @@
-import familyPhoto from '@assets/IMG-20250707-WA0010_1758047841010.jpg';
+import familyPhoto from '../assets/family-photo.jpg';
 import logoMZ from '../assets/logomz_transparent.png';
 import { Link } from "wouter";
 import GlassButton from "@/components/ui/glass-button";
