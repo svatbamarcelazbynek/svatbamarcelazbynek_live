@@ -12,7 +12,7 @@ import {
   type AiLearningInsight, type InsertAiLearningInsight,
   type MiniGameScore, type InsertMiniGameScore,
   type MiniGame, type InsertMiniGame
-} from "@shared/schema";
+} from "../shared/schema";
 import { db, dbName } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { randomUUID } from "crypto";
@@ -502,6 +502,8 @@ export class MemStorage implements IStorage {
           targetPhotos: 1,
           points: 10,
           isActive: true,
+          unlockOrder: 0,
+          unlockDate: null,
           createdAt: new Date(),
 
         }
@@ -534,6 +536,8 @@ export class MemStorage implements IStorage {
       targetPhotos: challenge.targetPhotos ?? 1,
       points: challenge.points ?? 10,
       isActive: challenge.isActive ?? true,
+      unlockOrder: challenge.unlockOrder ?? 0,
+      unlockDate: challenge.unlockDate ?? null,
       createdAt: new Date(),
     };
     this.questChallenges.set(id, questChallenge);
@@ -550,6 +554,8 @@ export class MemStorage implements IStorage {
         targetPhotos: challenge.targetPhotos ?? existingChallenge.targetPhotos,
         points: challenge.points ?? existingChallenge.points,
         isActive: challenge.isActive ?? existingChallenge.isActive,
+        unlockOrder: challenge.unlockOrder ?? existingChallenge.unlockOrder,
+        unlockDate: challenge.unlockDate ?? existingChallenge.unlockDate,
       };
       this.questChallenges.set(id, updatedChallenge);
       return updatedChallenge;
@@ -596,6 +602,7 @@ export class MemStorage implements IStorage {
       weddingElements: photo.weddingElements ?? null,
       atmosphere: photo.atmosphere ?? null,
       peopleCount: photo.peopleCount ?? null,
+      location: photo.location ?? null,
       emotions: photo.emotions ?? null,
       category: photo.category ?? null,
       tags: photo.tags ?? null,
@@ -1419,6 +1426,8 @@ export class DatabaseStorage implements IStorage {
           targetPhotos: 1,
           points: 10,
           isActive: true,
+          unlockOrder: 0,
+          unlockDate: null,
           createdAt: new Date(),
 
         }
@@ -1759,11 +1768,19 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async updatePhotoVerification(id: string, isVerified: boolean): Promise<void> {
-    await db
-      .update(uploadedPhotos)
-      .set({ isVerified })
-      .where(eq(uploadedPhotos.id, id));
+  async updatePhotoVerification(id: string, isVerified: boolean): Promise<UploadedPhoto | undefined> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [updatedPhoto] = await db
+        .update(uploadedPhotos)
+        .set({ isVerified })
+        .where(eq(uploadedPhotos.id, id))
+        .returning();
+      return updatedPhoto;
+    } catch (error) {
+      console.error("Failed to update photo verification:", error);
+      return undefined;
+    }
   }
 
   async deleteUploadedPhoto(id: string): Promise<boolean> {
@@ -2190,7 +2207,7 @@ export class DatabaseStorage implements IStorage {
       let query = db.select().from(aiLearningInsights);
 
       if (type) {
-        query = query.where(eq(aiLearningInsights.type, type));
+        query = query.where(eq(aiLearningInsights.insightType, type));
       }
 
       const insights = await query.orderBy(desc(aiLearningInsights.lastUpdated));
@@ -2250,7 +2267,7 @@ export class DatabaseStorage implements IStorage {
     try {
       if (!db) throw new Error("Database not available");
       const [streak] = await db.select().from(userStreaks)
-        .where(and(eq(userStreaks.userEmail, userId), eq(userStreaks.streakType, streakType)))
+        .where(and(eq(userStreaks.userId, userId), eq(userStreaks.streakType, streakType)))
         .limit(1);
       return streak || null;
     } catch (error) {
@@ -2260,15 +2277,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async saveUserStreak(data: {
-    userEmail: string;
+    userId: string;
     streakType: 'photo' | 'login' | 'challenge';
     currentStreak: number;
     longestStreak: number;
-    lastActivity: Date;
+    lastActivityDate: Date;
   }): Promise<any> {
     try {
       // Ensure we have all required data
-      if (!data.userEmail || !data.streakType) {
+      if (!data.userId || !data.streakType) {
         throw new Error('Missing required streak data');
       }
 
@@ -2276,19 +2293,18 @@ export class DatabaseStorage implements IStorage {
         .insert(userStreaks)
         .values({
           id: sql`gen_random_uuid()`, // Explicitly generate UUID
-          userEmail: data.userEmail,
+          userId: data.userId,
           streakType: data.streakType,
           currentStreak: data.currentStreak,
           longestStreak: data.longestStreak,
-          lastActivity: data.lastActivity
+          lastActivityDate: data.lastActivityDate
         })
         .onConflictDoUpdate({
-          target: [userStreaks.userEmail, userStreaks.streakType],
+          target: [userStreaks.userId, userStreaks.streakType],
           set: {
             currentStreak: data.currentStreak,
             longestStreak: data.longestStreak,
-            lastActivity: data.lastActivity,
-            updatedAt: sql`now()`
+            lastActivityDate: data.lastActivityDate
           }
         })
         .returning();
@@ -2553,10 +2569,10 @@ export class DatabaseStorage implements IStorage {
       const challenges = await db.select().from(questChallenges);
 
       return {
-        easy: challenges.filter(c => c.points <= 12),
-        medium: challenges.filter(c => c.points > 12 && c.points <= 18),
-        hard: challenges.filter(c => c.points > 18 && c.points <= 22),
-        expert: challenges.filter(c => c.points > 22)
+        easy: challenges.filter((c: QuestChallenge) => c.points <= 12),
+        medium: challenges.filter((c: QuestChallenge) => c.points > 12 && c.points <= 18),
+        hard: challenges.filter((c: QuestChallenge) => c.points > 18 && c.points <= 22),
+        expert: challenges.filter((c: QuestChallenge) => c.points > 22)
       };
     } catch (error) {
       console.error("Failed to get challenges by difficulty:", error);
