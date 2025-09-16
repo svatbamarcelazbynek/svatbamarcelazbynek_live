@@ -105,6 +105,7 @@ export default function Navigation({}: NavigationProps = {}) {
     { href: '/', label: 'Domů', icon: '🏠', exact: true },
     { href: '/photo-quest', label: 'Foto výzvy', icon: '📸', exact: true },
     { href: '/gallery', label: 'Galerie', icon: '🖼️', exact: true },
+    { href: '/mini-games', label: 'Mini-hry', icon: '🎮', exact: true },
     { href: '/details', label: 'Detaily', icon: '💒', exact: true },
     { href: '/profile', label: 'Profil', icon: '⭐', exact: true },
     ...(user?.isAdmin ? [{ href: '/admin', label: 'Admin', icon: '⚙️', exact: true }] : [])
