@@ -17,7 +17,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Users, Camera, Trophy, Settings, Plus, Edit, Trash2, CheckCircle, XCircle, Heart, Eye, Shield, AlertTriangle, CheckSquare, Square, Zap, TrendingUp, RotateCcw, Calendar } from "lucide-react";
+import { Users, Camera, Trophy, Settings, Plus, Edit, Trash2, CheckCircle, XCircle, Heart, Eye, Shield, AlertTriangle, CheckSquare, Square, Zap, TrendingUp, RotateCcw, Calendar, Utensils, Clock, Star, MapPin, Sparkles, Music } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { cs } from "date-fns/locale";
@@ -31,6 +31,9 @@ import { DatabaseErrorBoundary } from "@/components/ui/database-error-boundary";
 import { AuthErrorBoundary } from "@/components/ui/auth-error-boundary";
 import { NetworkErrorBoundary } from "@/components/ui/network-error-boundary";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
+import ContentManagementStory from "@/components/content-management-story";
+import ContentManagementTimeline from "@/components/content-management-timeline";
+import ContentManagementMenu from "@/components/content-management-menu";
 
 
 
@@ -771,7 +774,7 @@ function AdminPageContent() {
           </div>
 
           {/* Desktop Tabs */}
-          <TabsList className="hidden md:grid w-full grid-cols-8 relative z-10">
+          <TabsList className="hidden md:grid w-full grid-cols-11 relative z-10">
             <TabsTrigger 
               value="challenges" 
               data-testid="tab-challenges"
@@ -807,6 +810,33 @@ function AdminPageContent() {
             >
               <Calendar className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
               <span className="hidden lg:inline">Svatba</span>
+            </TabsTrigger>
+            <TabsTrigger 
+              value="story" 
+              data-testid="tab-story"
+              onClick={() => handleTabChange('story')}
+              className="cursor-pointer text-xs lg:text-sm"
+            >
+              <Heart className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Příběh</span>
+            </TabsTrigger>
+            <TabsTrigger 
+              value="timeline" 
+              data-testid="tab-timeline"
+              onClick={() => handleTabChange('timeline')}
+              className="cursor-pointer text-xs lg:text-sm"
+            >
+              <Calendar className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Program</span>
+            </TabsTrigger>
+            <TabsTrigger 
+              value="menu" 
+              data-testid="tab-menu"
+              onClick={() => handleTabChange('menu')}
+              className="cursor-pointer text-xs lg:text-sm"
+            >
+              <Utensils className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Menu</span>
             </TabsTrigger>
             <TabsTrigger 
               value="ai-analytics" 
@@ -1851,6 +1881,21 @@ function AdminPageContent() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          {/* Story Management Tab */}
+          <TabsContent value="story">
+            <ContentManagementStory />
+          </TabsContent>
+
+          {/* Timeline Management Tab */}
+          <TabsContent value="timeline">
+            <ContentManagementTimeline />
+          </TabsContent>
+
+          {/* Menu Management Tab */}
+          <TabsContent value="menu">
+            <ContentManagementMenu />
           </TabsContent>
 
           {/* Wedding Details Tab */}

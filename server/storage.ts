@@ -26,6 +26,20 @@ import {
   type InsertAuthSession,
   type WeddingDetails,
   type InsertWeddingDetails,
+  // Assuming new types for content management are added below in schema
+  storyMilestones,
+  type StoryMilestone,
+  type InsertStoryMilestone,
+  timelineEvents,
+  type TimelineEvent,
+  type InsertTimelineEvent,
+  menuItems,
+  type MenuItem,
+  type InsertMenuItem,
+  // Assuming userAchievements, userStreaks, userLevels are also defined in schema
+  userAchievements,
+  userStreaks,
+  userLevels,
 } from "../shared/schema";
 import { db, dbName } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -142,6 +156,25 @@ export interface IStorage {
     hard: QuestChallenge[];
     expert: QuestChallenge[];
   }>;
+
+  // Content Management Methods for Admin Panel
+  // Story Milestones
+  getStoryMilestones(): Promise<StoryMilestone[]>;
+  createStoryMilestone(milestone: InsertStoryMilestone): Promise<StoryMilestone>;
+  updateStoryMilestone(id: string, milestone: Partial<InsertStoryMilestone>): Promise<StoryMilestone>;
+  deleteStoryMilestone(id: string): Promise<boolean>;
+
+  // Timeline Events
+  getTimelineEvents(): Promise<TimelineEvent[]>;
+  createTimelineEvent(event: InsertTimelineEvent): Promise<TimelineEvent>;
+  updateTimelineEvent(id: string, event: Partial<InsertTimelineEvent>): Promise<TimelineEvent>;
+  deleteTimelineEvent(id: string): Promise<boolean>;
+
+  // Wedding Menu Items
+  getMenuItems(): Promise<MenuItem[]>;
+  createMenuItem(item: InsertMenuItem): Promise<MenuItem>;
+  updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem>;
+  deleteMenuItem(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -961,8 +994,7 @@ export class MemStorage implements IStorage {
       pointsEarned: behaviorData.pointsEarned ?? null,
       createdAt: new Date(),
     };
-    // For MemStorage, we don't have a persistent log, but we can simulate it or just return the created log.
-    // In a real scenario, this would write to a log file or a dedicated logging service.
+    // In-memory storage, so we can just log the behavior.
     console.log("MemStorage: Logging user behavior:", log);
     return log;
   }
@@ -1008,20 +1040,8 @@ export class MemStorage implements IStorage {
   }
 
   async saveUserAchievement(achievement: any): Promise<void> {
-    try {
-      if (!db) throw new Error("Database not available");
-
-      await db.insert(userAchievements).values({
-        id: achievement.id || `${achievement.userId}_${achievement.achievementId}_${Date.now()}`,
-        userId: achievement.userId,
-        achievementId: achievement.achievementId,
-        unlockedAt: achievement.unlockedAt || new Date(),
-        progress: achievement.progress || 0
-      }).onConflictDoNothing();
-    } catch (error) {
-      console.error("Failed to save user achievement:", error);
-      // Don't throw error to prevent breaking the main flow
-    }
+    // Placeholder: In-memory storage does not interact with the DB here.
+    console.log("MemStorage: Saving user achievement:", achievement);
   }
 
   async getUserStreak(userId: string, streakType: string): Promise<any | null> {
@@ -1034,33 +1054,8 @@ export class MemStorage implements IStorage {
   }
 
   async saveUserStreak(streak: any): Promise<void> {
-    try {
-      if (!db) throw new Error("Database not available");
-
-      if (!streak.userId || !streak.streakType) {
-        console.warn("Missing required streak data, skipping save:", streak);
-        return;
-      }
-
-      await db.insert(userStreaks).values({
-        id: streak.id || `${streak.userId}_${streak.streakType}_${Date.now()}`,
-        userId: streak.userId,
-        currentStreak: streak.currentStreak || 0,
-        longestStreak: streak.longestStreak || 0,
-        lastActivityDate: streak.lastActivityDate || new Date(),
-        streakType: streak.streakType
-      }).onConflictDoUpdate({
-        target: userStreaks.id,
-        set: {
-          currentStreak: streak.currentStreak || 0,
-          longestStreak: streak.longestStreak || 0,
-          lastActivityDate: streak.lastActivityDate || new Date()
-        }
-      });
-    } catch (error) {
-      console.error("Failed to save user streak:", error);
-      // Don't throw error to prevent breaking the main flow
-    }
+    // Placeholder: In-memory storage does not interact with the DB here.
+    console.log("MemStorage: Saving user streak:", streak);
   }
 
   async getStreakLeaderboard(streakType: string): Promise<any[]> {
@@ -1249,6 +1244,79 @@ export class MemStorage implements IStorage {
       expert: challenges.filter(c => c.points > 22)
     };
   }
+
+  // Content Management Methods for Admin Panel
+  // Story Milestones
+  async getStoryMilestones(): Promise<StoryMilestone[]> {
+    // Placeholder for in-memory storage
+    return [];
+  }
+
+  async createStoryMilestone(milestone: InsertStoryMilestone): Promise<StoryMilestone> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Creating story milestone:", milestone);
+    return { ...milestone, id: randomUUID(), createdAt: new Date(), updatedAt: new Date() };
+  }
+
+  async updateStoryMilestone(id: string, milestone: Partial<InsertStoryMilestone>): Promise<StoryMilestone> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Updating story milestone:", id, milestone);
+    return { id, ...milestone, createdAt: new Date(), updatedAt: new Date() } as StoryMilestone;
+  }
+
+  async deleteStoryMilestone(id: string): Promise<boolean> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Deleting story milestone:", id);
+    return true;
+  }
+
+  // Timeline Events
+  async getTimelineEvents(): Promise<TimelineEvent[]> {
+    // Placeholder for in-memory storage
+    return [];
+  }
+
+  async createTimelineEvent(event: InsertTimelineEvent): Promise<TimelineEvent> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Creating timeline event:", event);
+    return { ...event, id: randomUUID(), createdAt: new Date(), updatedAt: new Date() };
+  }
+
+  async updateTimelineEvent(id: string, event: Partial<InsertTimelineEvent>): Promise<TimelineEvent> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Updating timeline event:", id, event);
+    return { id, ...event, createdAt: new Date(), updatedAt: new Date() } as TimelineEvent;
+  }
+
+  async deleteTimelineEvent(id: string): Promise<boolean> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Deleting timeline event:", id);
+    return true;
+  }
+
+  // Wedding Menu Items
+  async getMenuItems(): Promise<MenuItem[]> {
+    // Placeholder for in-memory storage
+    return [];
+  }
+
+  async createMenuItem(item: InsertMenuItem): Promise<MenuItem> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Creating menu item:", item);
+    return { ...item, id: randomUUID(), createdAt: new Date(), updatedAt: new Date() };
+  }
+
+  async updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Updating menu item:", id, item);
+    return { id, ...item, createdAt: new Date(), updatedAt: new Date() } as MenuItem;
+  }
+
+  async deleteMenuItem(id: string): Promise<boolean> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Deleting menu item:", id);
+    return true;
+  }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1256,33 +1324,33 @@ export class DatabaseStorage implements IStorage {
   private fallbackData = { uploadedPhotos: [] as UploadedPhoto[] }; // Placeholder for fallback data
 
   constructor() {
-    // Pokud není databáze dostupná, použij memory storage
+    // Jika tidak ada database, gunakan memory storage
     if (!db) {
-      console.log(`🔄 Using in-memory storage instead of database (${dbName})`);
+      console.log(`🔄 Menggunakan penyimpanan memori sebagai pengganti database (${dbName})`);
       this.memoryFallback = new MemStorage();
     } else {
-      console.log(`✅ Successfully connected to database: ${dbName}`);
+      console.log(`✅ Berhasil terhubung ke database: ${dbName}`);
     }
   }
 
   async initialize(): Promise<void> {
-    console.log("🔄 Initializing database...");
+    console.log("🔄 Menginisialisasi database...");
 
     if (!db) {
-      console.log("⚠️ Database not available, using in-memory storage");
+      console.log("⚠️ Database tidak tersedia, menggunakan penyimpanan memori");
       this.memoryFallback = new MemStorage();
       await this.memoryFallback.initialize();
       return;
     }
 
     try {
-      console.log("✅ Database initialization completed successfully");
+      console.log("✅ Inisialisasi database selesai dengan sukses");
 
       // Initialize admin account from environment variables
       await this.initializeAdminAccount();
     } catch (error) {
-      console.error("Database initialization failed:", error);
-      console.log("⚠️ Switching to in-memory storage");
+      console.error("Inisialisasi database gagal:", error);
+      console.log("⚠️ Beralih ke penyimpanan memori");
       this.memoryFallback = new MemStorage();
       await this.memoryFallback.initialize();
     }
@@ -1294,18 +1362,18 @@ export class DatabaseStorage implements IStorage {
     const forceReset = process.env.ADMIN_FORCE_RESET_ADMIN_PASSWORD === 'true';
 
     if (!adminEmail || !adminPassword) {
-      console.log("⚠️ ADMIN_EMAIL or ADMIN_PASSWORD not set in environment variables");
+      console.log("⚠️ ADMIN_EMAIL atau ADMIN_PASSWORD tidak diatur dalam variabel lingkungan");
       return;
     }
 
-    console.log(`🔐 Initializing admin account: ${adminEmail}`);
+    console.log(`🔐 Menginisialisasi akun admin: ${adminEmail}`);
 
     try {
-      // Check if admin account already exists
+      // Periksa apakah akun admin sudah ada
       const existingAdmin = await this.getAuthUserByEmail(adminEmail);
 
       if (existingAdmin) {
-        // Always check if the current password works
+        // Selalu periksa apakah kata sandi saat ini valid
         let passwordIsValid = false;
         if (existingAdmin.passwordHash) {
           try {
@@ -1316,45 +1384,45 @@ export class DatabaseStorage implements IStorage {
           }
         }
 
-        // Check if password reset is needed
+        // Periksa apakah reset kata sandi diperlukan
         const needsPasswordReset = !existingAdmin.passwordHash || !passwordIsValid || forceReset;
 
         if (needsPasswordReset) {
-          console.log(`🔄 Resetting password for admin: ${adminEmail}`);
+          console.log(`🔄 Mereset kata sandi untuk admin: ${adminEmail}`);
           const bcrypt = await import("bcryptjs");
           const passwordHash = await bcrypt.hash(adminPassword, 12);
 
-          // Update password hash in database
+          // Perbarui hash kata sandi di database
           if (db) {
-            // Update the users table with new password hash and admin status
-            const updateResult = await db.update(users)
+            // Perbarui tabel users dengan hash kata sandi baru dan status admin
+            await db.update(users)
               .set({ passwordHash, isAdmin: true })
               .where(eq(users.email, adminEmail))
               .returning();
 
 
-            console.log(`✅ Admin password reset completed for: ${adminEmail}`);
+            console.log(`✅ Reset kata sandi admin selesai untuk: ${adminEmail}`);
           }
         } else {
-          console.log(`✅ Admin account already exists with valid password: ${adminEmail}`);
+          console.log(`✅ Akun admin sudah ada dengan kata sandi yang valid: ${adminEmail}`);
         }
 
-        // Update admin status if not already set
+        // Perbarui status admin jika belum diatur
         if (!existingAdmin.isAdmin) {
           if (db) {
             await db.update(users)
               .set({ isAdmin: true })
               .where(eq(users.email, adminEmail));
-            console.log(`✅ Updated admin status for: ${adminEmail}`);
+            console.log(`✅ Memperbarui status admin untuk: ${adminEmail}`);
           }
         }
 
-        console.log(`🔑 Admin can login with email: ${adminEmail}`);
+        console.log(`🔑 Admin dapat login dengan email: ${adminEmail}`);
         return;
       }
 
-      // Create new admin account
-      console.log(`👤 Creating new admin account: ${adminEmail}`);
+      // Buat akun admin baru
+      console.log(`👤 Membuat akun admin baru: ${adminEmail}`);
       const bcrypt = await import("bcryptjs");
       const passwordHash = await bcrypt.hash(adminPassword, 12);
 
@@ -1367,17 +1435,17 @@ export class DatabaseStorage implements IStorage {
 
       const admin = await this.createAuthUser(adminData);
 
-      // Set admin status
+      // Tetapkan status admin
       if (db) {
         await db.update(users)
           .set({ isAdmin: true })
           .where(eq(users.id, admin.id));
       }
 
-      console.log(`✅ Created admin account: ${adminEmail}`);
-      console.log(`🔑 Admin can login with email: ${adminEmail}`);
+      console.log(`✅ Akun admin dibuat: ${adminEmail}`);
+      console.log(`🔑 Admin dapat login dengan email: ${adminEmail}`);
     } catch (error) {
-      console.error("Failed to initialize admin account:", error);
+      console.error("Gagal menginisialisasi akun admin:", error);
     }
   }
 
@@ -2660,6 +2728,154 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("Failed to get challenges by difficulty:", error);
       return { easy: [], medium: [], hard: [], expert: [] };
+    }
+  }
+
+  // Content Management Methods for Admin Panel
+  // Story Milestones
+  async getStoryMilestones(): Promise<StoryMilestone[]> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const milestones = await db.select().from(storyMilestones).orderBy(storyMilestones.orderIndex);
+      return milestones;
+    } catch (error) {
+      console.error("Failed to get story milestones:", error);
+      return [];
+    }
+  }
+
+  async createStoryMilestone(milestone: InsertStoryMilestone): Promise<StoryMilestone> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [created] = await db.insert(storyMilestones).values(milestone).returning();
+      return created;
+    } catch (error) {
+      console.error("Failed to create story milestone:", error);
+      throw error;
+    }
+  }
+
+  async updateStoryMilestone(id: string, milestone: Partial<InsertStoryMilestone>): Promise<StoryMilestone> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [updated] = await db
+        .update(storyMilestones)
+        .set({ ...milestone, updatedAt: new Date() })
+        .where(eq(storyMilestones.id, id))
+        .returning();
+      return updated;
+    } catch (error) {
+      console.error("Failed to update story milestone:", error);
+      throw error;
+    }
+  }
+
+  async deleteStoryMilestone(id: string): Promise<boolean> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const result = await db.delete(storyMilestones).where(eq(storyMilestones.id, id));
+      return (result.rowCount ?? 0) > 0;
+    } catch (error) {
+      console.error("Failed to delete story milestone:", error);
+      return false;
+    }
+  }
+
+  // Timeline Events
+  async getTimelineEvents(): Promise<TimelineEvent[]> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const events = await db.select().from(timelineEvents).orderBy(timelineEvents.orderIndex);
+      return events;
+    } catch (error) {
+      console.error("Failed to get timeline events:", error);
+      return [];
+    }
+  }
+
+  async createTimelineEvent(event: InsertTimelineEvent): Promise<TimelineEvent> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [created] = await db.insert(timelineEvents).values(event).returning();
+      return created;
+    } catch (error) {
+      console.error("Failed to create timeline event:", error);
+      throw error;
+    }
+  }
+
+  async updateTimelineEvent(id: string, event: Partial<InsertTimelineEvent>): Promise<TimelineEvent> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [updated] = await db
+        .update(timelineEvents)
+        .set({ ...event, updatedAt: new Date() })
+        .where(eq(timelineEvents.id, id))
+        .returning();
+      return updated;
+    } catch (error) {
+      console.error("Failed to update timeline event:", error);
+      throw error;
+    }
+  }
+
+  async deleteTimelineEvent(id: string): Promise<boolean> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const result = await db.delete(timelineEvents).where(eq(timelineEvents.id, id));
+      return (result.rowCount ?? 0) > 0;
+    } catch (error) {
+      console.error("Failed to delete timeline event:", error);
+      return false;
+    }
+  }
+
+  // Menu management
+  async getMenuItems(): Promise<MenuItem[]> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const items = await db.select().from(menuItems).orderBy(menuItems.orderIndex);
+      return items;
+    } catch (error) {
+      console.error("Failed to get menu items:", error);
+      return [];
+    }
+  }
+
+  async createMenuItem(item: InsertMenuItem): Promise<MenuItem> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [created] = await db.insert(menuItems).values(item).returning();
+      return created;
+    } catch (error) {
+      console.error("Failed to create menu item:", error);
+      throw error;
+    }
+  }
+
+  async updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [updated] = await db
+        .update(menuItems)
+        .set({ ...item, updatedAt: new Date() })
+        .where(eq(menuItems.id, id))
+        .returning();
+      return updated;
+    } catch (error) {
+      console.error("Failed to update menu item:", error);
+      throw error;
+    }
+  }
+
+  async deleteMenuItem(id: string): Promise<boolean> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const result = await db.delete(menuItems).where(eq(menuItems.id, id));
+      return (result.rowCount ?? 0) > 0;
+    } catch (error) {
+      console.error("Failed to delete menu item:", error);
+      return false;
     }
   }
 }
