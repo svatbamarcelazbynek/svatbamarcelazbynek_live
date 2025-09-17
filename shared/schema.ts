@@ -274,6 +274,32 @@ export const insertAiLearningInsightSchema = createInsertSchema(aiLearningInsigh
   lastUpdated: true,
 });
 
+// Wedding details configuration
+export const weddingDetails = pgTable("wedding_details", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  weddingDate: timestamp("wedding_date").notNull(),
+  ceremonyTime: varchar("ceremony_time").notNull().default("12:00"),
+  venue: text("venue").notNull().default("Stará Pošta, Kovalovice 109"),
+  venueAddress: text("venue_address").notNull().default("Kovalovice 109, 664 07 Kovalovice"),
+  groomName: varchar("groom_name").notNull().default("Zbyněk"),
+  brideName: varchar("bride_name").notNull().default("Marcela"),
+  description: text("description"),
+  mapyUrl: text("mapy_url").default("https://mapy.cz/s/2bCb8"),
+  googleMapsUrl: text("google_maps_url").default("https://maps.google.com/?q=Kovalovice+109"),
+  dressCode: text("dress_code"),
+  specialInstructions: text("special_instructions"),
+  contactEmail: varchar("contact_email"),
+  contactPhone: varchar("contact_phone"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertWeddingDetailsSchema = createInsertSchema(weddingDetails).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Auth session table for custom authentication
 export const authSessions = pgTable("auth_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -313,3 +339,5 @@ export type AiLearningInsight = typeof aiLearningInsights.$inferSelect;
 export type InsertAiLearningInsight = z.infer<typeof insertAiLearningInsightSchema>;
 export type PhotoComment = typeof photoComments.$inferSelect;
 export type InsertPhotoComment = z.infer<typeof insertPhotoCommentSchema>;
+export type WeddingDetails = typeof weddingDetails.$inferSelect;
+export type InsertWeddingDetails = z.infer<typeof insertWeddingDetailsSchema>;

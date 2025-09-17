@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/queryClient";
@@ -17,7 +17,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Users, Camera, Trophy, Settings, Plus, Edit, Trash2, CheckCircle, XCircle, Heart, Eye, Shield, AlertTriangle, CheckSquare, Square, Zap, TrendingUp, RotateCcw } from "lucide-react";
+import { Users, Camera, Trophy, Settings, Plus, Edit, Trash2, CheckCircle, XCircle, Heart, Eye, Shield, AlertTriangle, CheckSquare, Square, Zap, TrendingUp, RotateCcw, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { cs } from "date-fns/locale";
@@ -146,6 +146,12 @@ function AdminPageContent() {
   // Ensure progress is always an array
   const progress = Array.isArray(progressData) ? progressData : [];
 
+  // Fetch wedding details
+  const { data: weddingDetails, isLoading: weddingDetailsLoading } = useQuery({
+    queryKey: ["/api/wedding-details"],
+    refetchOnWindowFocus: true,
+  });
+
   // Form setup
   const form = useForm<ChallengeFormData>({
     resolver: zodResolver(challengeSchema),
@@ -157,6 +163,66 @@ function AdminPageContent() {
       isActive: true,
     },
   });
+
+  // Wedding details form
+  const weddingDetailsSchema = z.object({
+    weddingDate: z.string().min(1, "Datum svatby je povinné"),
+    ceremonyTime: z.string().min(1, "Čas obřadu je povinný"),
+    venue: z.string().min(1, "Místo konání je povinné"),
+    venueAddress: z.string().min(1, "Adresa je povinná"),
+    groomName: z.string().min(1, "Jméno ženicha je povinné"),
+    brideName: z.string().min(1, "Jméno nevěsty je povinné"),
+    description: z.string().optional(),
+    mapyUrl: z.string().url("Neplatná URL").optional().or(z.literal("")),
+    googleMapsUrl: z.string().url("Neplatná URL").optional().or(z.literal("")),
+    dressCode: z.string().optional(),
+    specialInstructions: z.string().optional(),
+    contactEmail: z.string().email("Neplatný e-mail").optional().or(z.literal("")),
+    contactPhone: z.string().optional(),
+  });
+
+  type WeddingDetailsFormData = z.infer<typeof weddingDetailsSchema>;
+
+  const weddingForm = useForm<WeddingDetailsFormData>({
+    resolver: zodResolver(weddingDetailsSchema),
+    defaultValues: {
+      weddingDate: "2025-10-11",
+      ceremonyTime: "12:00",
+      venue: "Stará Pošta, Kovalovice 109",
+      venueAddress: "Kovalovice 109, 664 07 Kovalovice",
+      groomName: "Zbyněk",
+      brideName: "Marcela",
+      description: "",
+      mapyUrl: "",
+      googleMapsUrl: "",
+      dressCode: "",
+      specialInstructions: "",
+      contactEmail: "",
+      contactPhone: "",
+    },
+  });
+
+  // Set form values when wedding details are loaded
+  useEffect(() => {
+    if (weddingDetails) {
+      const weddingDate = new Date(weddingDetails.weddingDate);
+      weddingForm.reset({
+        weddingDate: weddingDate.toISOString().split('T')[0],
+        ceremonyTime: weddingDetails.ceremonyTime || "12:00",
+        venue: weddingDetails.venue || "",
+        venueAddress: weddingDetails.venueAddress || "",
+        groomName: weddingDetails.groomName || "",
+        brideName: weddingDetails.brideName || "",
+        description: weddingDetails.description || "",
+        mapyUrl: weddingDetails.mapyUrl || "",
+        googleMapsUrl: weddingDetails.googleMapsUrl || "",
+        dressCode: weddingDetails.dressCode || "",
+        specialInstructions: weddingDetails.specialInstructions || "",
+        contactEmail: weddingDetails.contactEmail || "",
+        contactPhone: weddingDetails.contactPhone || "",
+      });
+    }
+  }, [weddingDetails, weddingForm]);
 
   // Mutations
   const createChallengeMutation = useMutation({
@@ -304,6 +370,32 @@ function AdminPageContent() {
       queryClient.invalidateQueries({ queryKey: ["/api/quest-challenges/all-with-status"] });
       queryClient.invalidateQueries({ queryKey: ["/api/photos"] });
       toast({ title: "Úspěch", description: "Pokrok všech hráčů byl resetován" });
+    },
+  });
+
+  const updateWeddingDetailsMutation = useMutation({
+    mutationFn: (data: WeddingDetailsFormData) =>
+      apiRequest("/api/admin/wedding-details", {
+        method: "PUT",
+        body: JSON.stringify({
+          ...data,
+          weddingDate: new Date(data.weddingDate).toISOString(),
+        }),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/wedding-details"] });
+      toast({ title: "Úspěch", description: "Svatební detaily byly aktualizovány" });
+    },
+    onError: (error: any) => {
+      console.error('Update wedding details error:', error);
+      toast({ 
+        title: "Chyba", 
+        description: error.message || "Nepodařilo se aktualizovat svatební detaily",
+        variant: "destructive"
+      });
     },
   });
 
@@ -532,6 +624,11 @@ function AdminPageContent() {
     URL.revokeObjectURL(url);
   };
 
+  const onWeddingDetailsSubmit = (data: WeddingDetailsFormData) => {
+    console.log('Submitting wedding details:', data);
+    updateWeddingDetailsMutation.mutate(data);
+  };
+
   const handleBulkVerifyPhotos = () => {
     if (selectedPhotos.length > 0) {
       bulkVerifyPhotosMutation.mutate(selectedPhotos);
@@ -665,6 +762,7 @@ function AdminPageContent() {
               <option value="challenges">🏆 Výzvy</option>
               <option value="photos">📸 Fotky</option>
               <option value="progress">👥 Pokrok</option>
+              <option value="wedding-details">💒 Svatební detaily</option>
               <option value="ai-analytics">👁️ AI Analytics</option>
               <option value="game-control">⚙️ Hra</option>
               <option value="system-status">🛡️ Stav systému</option>
@@ -673,7 +771,7 @@ function AdminPageContent() {
           </div>
 
           {/* Desktop Tabs */}
-          <TabsList className="hidden md:grid w-full grid-cols-7 relative z-10">
+          <TabsList className="hidden md:grid w-full grid-cols-8 relative z-10">
             <TabsTrigger 
               value="challenges" 
               data-testid="tab-challenges"
@@ -700,6 +798,15 @@ function AdminPageContent() {
             >
               <Users className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
               <span className="hidden lg:inline">Pokrok</span>
+            </TabsTrigger>
+            <TabsTrigger 
+              value="wedding-details" 
+              data-testid="tab-wedding-details"
+              onClick={() => handleTabChange('wedding-details')}
+              className="cursor-pointer text-xs lg:text-sm"
+            >
+              <Calendar className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Svatba</span>
             </TabsTrigger>
             <TabsTrigger 
               value="ai-analytics" 
@@ -1744,6 +1851,258 @@ function AdminPageContent() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          {/* Wedding Details Tab */}
+          <TabsContent value="wedding-details">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Calendar className="h-5 w-5" />
+                  Svatební detaily
+                </CardTitle>
+                <CardDescription>
+                  Upravte základní informace o svatbě
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {weddingDetailsLoading ? (
+                  <div className="text-center py-8">Načítání svatebních detailů...</div>
+                ) : (
+                  <Form {...weddingForm}>
+                    <form onSubmit={weddingForm.handleSubmit(onWeddingDetailsSubmit)} className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <FormField
+                          control={weddingForm.control}
+                          name="weddingDate"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Datum svatby</FormLabel>
+                              <FormControl>
+                                <Input type="date" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={weddingForm.control}
+                          name="ceremonyTime"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Čas obřadu</FormLabel>
+                              <FormControl>
+                                <Input type="time" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={weddingForm.control}
+                          name="groomName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Jméno ženicha</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Zbyněk" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={weddingForm.control}
+                          name="brideName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Jméno nevěsty</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Marcela" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={weddingForm.control}
+                          name="venue"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Místo konání</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Stará Pošta, Kovalovice 109" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={weddingForm.control}
+                          name="venueAddress"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Adresa místa konání</FormLabel>
+                              <FormControl>
+                                <Input placeholder="Kovalovice 109, 664 07 Kovalovice" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={weddingForm.control}
+                          name="contactEmail"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Kontaktní e-mail</FormLabel>
+                              <FormControl>
+                                <Input type="email" placeholder="email@example.com" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={weddingForm.control}
+                          name="contactPhone"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Kontaktní telefon</FormLabel>
+                              <FormControl>
+                                <Input type="tel" placeholder="+420 123 456 789" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <FormField
+                        control={weddingForm.control}
+                        name="description"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Popis svatby</FormLabel>
+                            <FormControl>
+                              <Textarea 
+                                placeholder="Srdečně Vás zveme na naši svatbu..." 
+                                className="min-h-[100px]"
+                                {...field} 
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              Krátký popis který se zobrazí na hlavní stránce
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <FormField
+                          control={weddingForm.control}
+                          name="mapyUrl"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Odkaz na Mapy.cz</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="url" 
+                                  placeholder="https://mapy.cz/s/..." 
+                                  {...field} 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={weddingForm.control}
+                          name="googleMapsUrl"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Odkaz na Google Maps</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="url" 
+                                  placeholder="https://maps.google.com/..." 
+                                  {...field} 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <FormField
+                        control={weddingForm.control}
+                        name="dressCode"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Dress code</FormLabel>
+                            <FormControl>
+                              <Textarea 
+                                placeholder="Elegantní, formální oblečení..." 
+                                className="min-h-[80px]"
+                                {...field} 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={weddingForm.control}
+                        name="specialInstructions"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Speciální pokyny</FormLabel>
+                            <FormControl>
+                              <Textarea 
+                                placeholder="Důležité informace pro hosty..." 
+                                className="min-h-[80px]"
+                                {...field} 
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              Speciální pokyny nebo informace pro hosty
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <div className="flex justify-end space-x-4">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => weddingForm.reset()}
+                        >
+                          Zrušit změny
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={updateWeddingDetailsMutation.isPending}
+                        >
+                          {updateWeddingDetailsMutation.isPending ? "Ukládám..." : "Uložit změny"}
+                        </Button>
+                      </div>
+                    </form>
+                  </Form>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* Storage Tab */}

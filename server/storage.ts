@@ -1,17 +1,31 @@
 import {
-  users, questChallenges, uploadedPhotos, photoLikes, photoComments, questProgress, authSessions,
-  userBehaviorLogs, aiLearningInsights, userAchievements, userStreaks, userLevels, miniGameScores, miniGames,
-  type User, type InsertUser, type UpsertUser,
-  type QuestChallenge, type InsertQuestChallenge,
-  type UploadedPhoto, type InsertUploadedPhoto,
-  type PhotoLike, type InsertPhotoLike,
-  type PhotoComment, type InsertPhotoComment,
-  type QuestProgress, type InsertQuestProgress,
-  type AuthUser, type InsertAuthUser, type AuthSession, type InsertAuthSession,
-  type UserBehaviorLog, type InsertUserBehaviorLog,
-  type AiLearningInsight, type InsertAiLearningInsight,
-  type MiniGameScore, type InsertMiniGameScore,
-  type MiniGame, type InsertMiniGame
+  users,
+  questChallenges,
+  uploadedPhotos,
+  photoLikes,
+  questProgress,
+  photoComments,
+  userBehaviorLogs,
+  aiLearningInsights,
+  authSessions,
+  miniGames,
+  miniGameScores,
+  weddingDetails,
+  type User,
+  type QuestChallenge,
+  type UploadedPhoto,
+  type PhotoLike,
+  type QuestProgress,
+  type PhotoComment,
+  type UserBehaviorLog,
+  type AiLearningInsight,
+  type InsertAiLearningInsight,
+  type MiniGame,
+  type MiniGameScore,
+  type AuthSession,
+  type InsertAuthSession,
+  type WeddingDetails,
+  type InsertWeddingDetails,
 } from "../shared/schema";
 import { db, dbName } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -98,6 +112,10 @@ export interface IStorage {
   saveUserLevel(level: any): Promise<void>;
   updateUserLevel(level: any): Promise<void>;
   getLevelLeaderboard(): Promise<any[]>;
+
+  // Wedding Details operations
+  getWeddingDetails(): Promise<WeddingDetails | null>;
+  updateWeddingDetails(details: Partial<InsertWeddingDetails>): Promise<WeddingDetails>;
 
   // Initialization methods
   initialize?(): Promise<void>;
@@ -834,11 +852,11 @@ export class MemStorage implements IStorage {
 
     return sortedChallenges.map((challenge, index) => {
       // Consistent unlock logic: first 10 challenges are always unlocked, others check unlock date
-      const isUnlocked = (challenge.unlockOrder <= 10) || 
+      const isUnlocked = (challenge.unlockOrder <= 10) ||
                         (!!challenge.unlockDate && currentTime >= new Date(challenge.unlockDate));
-      
+
       let unlockRequirement = '';
-      
+
       if (!isUnlocked) {
         if (challenge.unlockDate) {
           const unlockTime = new Date(challenge.unlockDate);
@@ -858,11 +876,11 @@ export class MemStorage implements IStorage {
         }
       }
 
-      return { 
-        ...challenge, 
-        isUnlocked, 
+      return {
+        ...challenge,
+        isUnlocked,
         isLocked: !isUnlocked,
-        unlockRequirement 
+        unlockRequirement
       };
     });
   }
@@ -1095,6 +1113,34 @@ export class MemStorage implements IStorage {
         return b.experience - a.experience;
       })
       .slice(0, 20);
+  }
+
+  // Wedding Details operations
+  async getWeddingDetails(): Promise<WeddingDetails | null> {
+    // In-memory storage doesn't have a persistent wedding details table.
+    // We can simulate a single entry or return null.
+    // For simplicity, returning null for now.
+    return null;
+  }
+
+  async updateWeddingDetails(details: Partial<InsertWeddingDetails>): Promise<WeddingDetails> {
+    // In-memory storage doesn't have a persistent wedding details table.
+    // This is a placeholder implementation.
+    console.warn("MemStorage: updateWeddingDetails called, but this is a placeholder.");
+    // Simulate creating a wedding details record
+    const weddingDetailsRecord: WeddingDetails = {
+      id: randomUUID(),
+      ...details,
+      weddingDate: details.weddingDate || new Date('2025-10-11T12:00:00Z'),
+      ceremonyTime: details.ceremonyTime || '12:00',
+      venue: details.venue || 'Stará Pošta, Kovalovice 109',
+      venueAddress: details.venueAddress || 'Kovalovice 109, 664 07 Kovalovice',
+      groomName: details.groomName || 'Zbyněk',
+      brideName: details.brideName || 'Marcela',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    return weddingDetailsRecord;
   }
 
   // Helper to initialize memory storage if needed (e.g., for fallback)
@@ -2416,6 +2462,54 @@ export class DatabaseStorage implements IStorage {
       return [];
     }
   }
+
+  // Wedding Details operations
+  async getWeddingDetails(): Promise<WeddingDetails | null> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const result = await db.select().from(weddingDetails).limit(1);
+      return result[0] || null;
+    } catch (error) {
+      console.error("Failed to get wedding details:", error);
+      return null;
+    }
+  }
+
+  async updateWeddingDetails(details: Partial<InsertWeddingDetails>): Promise<WeddingDetails> {
+    try {
+      if (!db) throw new Error("Database not available");
+
+      // Get existing record or create new one
+      const existing = await this.getWeddingDetails();
+
+      if (existing) {
+        const [result] = await db.update(weddingDetails)
+          .set({ ...details, updatedAt: new Date() })
+          .where(eq(weddingDetails.id, existing.id))
+          .returning();
+        return result;
+      } else {
+        // Provide default values if not provided in the update
+        const result = await db.insert(weddingDetails).values({
+          id: sql`gen_random_uuid()`, // Generate a new UUID
+          ...details,
+          weddingDate: details.weddingDate || new Date('2025-10-11T12:00:00Z'),
+          ceremonyTime: details.ceremonyTime || '12:00',
+          venue: details.venue || 'Stará Pošta, Kovalovice 109',
+          venueAddress: details.venueAddress || 'Kovalovice 109, 664 07 Kovalovice',
+          groomName: details.groomName || 'Zbyněk',
+          brideName: details.brideName || 'Marcela',
+          createdAt: new Date(),
+          updatedAt: new Date()
+        }).returning();
+        return result[0]; // Return the newly created record
+      }
+    } catch (error) {
+      console.error("Failed to update wedding details:", error);
+      throw new Error('Nepodařilo se aktualizovat detaily svatby');
+    }
+  }
+
 
   // Helper to initialize memory storage if needed (e.g., for fallback)
   initializeMemoryStorage(): void {

@@ -2082,6 +2082,50 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Wedding Details Endpoints
+  app.get("/api/wedding-details", async (req, res) => {
+    try {
+      const details = await storage.getWeddingDetails();
+      if (!details) {
+        // Return default details if none exist
+        const defaultDetails = {
+          weddingDate: new Date('2025-10-11T12:00:00Z'),
+          ceremonyTime: '12:00',
+          venue: 'Stará Pošta, Kovalovice 109',
+          venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
+          groomName: 'Zbyněk',
+          brideName: 'Marcela',
+          description: 'Srdečně Vás zveme na naši svatbu!',
+          mapyUrl: 'https://mapy.cz/s/2bCb8',
+          googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109',
+          contactEmail: 'marcelazbynek@gmail.com'
+        };
+        return res.json(defaultDetails);
+      }
+      res.json(details);
+    } catch (error) {
+      console.error("Failed to get wedding details:", error);
+      res.status(500).json({ message: "Chyba při načítání svatebních detailů" });
+    }
+  });
+
+  app.put("/api/admin/wedding-details", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const details = req.body;
+      
+      // Basic validation
+      if (!details.weddingDate || !details.venue) {
+        return res.status(400).json({ message: "Datum svatby a místo konání jsou povinné" });
+      }
+
+      const updatedDetails = await storage.updateWeddingDetails(details);
+      res.json(updatedDetails);
+    } catch (error) {
+      console.error("Failed to update wedding details:", error);
+      res.status(500).json({ message: "Chyba při aktualizaci svatebních detailů" });
+    }
+  });
+
   // Mini-Games Endpoints
   app.get("/api/mini-games", async (req, res) => {
     try {
