@@ -737,24 +737,22 @@ export async function registerRoutes(app: Express): Promise<void> {
         questDescription: photo.questId ? challengeMap[photo.questId]?.description : undefined
       }));
 
-      // If user is authenticated, add userHasLiked status
-      if (req.user?.email) {
-        const photosWithLikeStatus = await Promise.all(
-          photosWithQuestInfo.map(async (photo) => {
-            try {
-              const likes = await storage.getPhotoLikes(photo.id);
-              const userHasLiked = likes.some(like => like.voterName === req.user!.email);
-              return { ...photo, userHasLiked };
-            } catch (error) {
-              console.error(`Failed to get likes for photo ${photo.id}:`, error);
-              return { ...photo, userHasLiked: false };
-            }
-          })
-        );
-        res.json({ photos: photosWithLikeStatus, users, challenges });
-      } else {
-        res.json({ photos: photosWithQuestInfo, users, challenges });
-      }
+      // Add likes count and userHasLiked status for all photos
+      const photosWithLikeData = await Promise.all(
+        photosWithQuestInfo.map(async (photo) => {
+          try {
+            const likes = await storage.getPhotoLikes(photo.id);
+            const likesCount = likes.length;
+            const userHasLiked = req.user?.email ? likes.some(like => like.voterName === req.user!.email) : false;
+            return { ...photo, likes: likesCount, userHasLiked };
+          } catch (error) {
+            console.error(`Failed to get likes for photo ${photo.id}:`, error);
+            return { ...photo, likes: 0, userHasLiked: false };
+          }
+        })
+      );
+
+      res.json({ photos: photosWithLikeData, users, challenges });
     } catch (error) {
       console.error("Failed to get photos:", error);
       res.status(500).json({ message: "Chyba při načítání fotek" });
