@@ -19,6 +19,7 @@ import type { UploadedPhoto } from "@shared/schema";
 
 // Extended photo type with runtime properties from server
 type ExtendedPhoto = UploadedPhoto & {
+  likes: number; // Computed from photo_likes table
   userHasLiked?: boolean;
   questTitle?: string;
   questDescription?: string;
