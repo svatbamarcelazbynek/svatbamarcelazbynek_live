@@ -137,11 +137,14 @@ function AdminPageContent() {
   const photos = (photoData as any)?.photos || photoData || [];
   const users = (photoData as any)?.users || {};
 
-  const { data: progress = [], isLoading: progressLoading } = useQuery<QuestProgress[]>({
+  const { data: progressData, isLoading: progressLoading } = useQuery<QuestProgress[]>({
     queryKey: ["/api/quest-progress"],
     refetchOnWindowFocus: true,
     refetchInterval: 30000, // Obnovuj každých 30 sekund
   });
+
+  // Ensure progress is always an array
+  const progress = Array.isArray(progressData) ? progressData : [];
 
   // Form setup
   const form = useForm<ChallengeFormData>({
