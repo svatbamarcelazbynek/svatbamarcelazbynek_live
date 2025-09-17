@@ -173,6 +173,14 @@ const likeRateLimit = createRateLimit(
   'like'
 );
 
+// CRITICAL: Auth rate limiting to prevent brute-force attacks
+const authRateLimit = createRateLimit(
+  8,         // authenticated: 8 auth attempts per minute (for password changes, etc.)
+  5,         // unauthenticated: 5 auth attempts per minute per IP/fingerprint
+  60 * 1000, // 1 minute window
+  'auth'
+);
+
 // Configure multer for photo uploads
 const uploadDir = path.join(process.cwd(), "uploads");
 if (!fs.existsSync(uploadDir)) {
@@ -295,7 +303,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
   // Authentication Routes
-  app.post("/api/auth/login", async (req, res) => {
+  app.post("/api/auth/login", authRateLimit, async (req, res) => {
     try {
       const result = loginSchema.safeParse(req.body);
       if (!result.success) {
@@ -344,7 +352,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
-  app.post("/api/auth/register", async (req, res) => {
+  app.post("/api/auth/register", authRateLimit, async (req, res) => {
     try {
       const result = registerSchema.safeParse(req.body);
       if (!result.success) {
@@ -1208,8 +1216,8 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
-  // Debug endpoint pro diagnostiku
-  app.get("/api/debug", async (req, res) => {
+  // Debug endpoint pro diagnostiku - SECURED: Admin access only
+  app.get("/api/debug", requireAdmin, async (req: AuthRequest, res) => {
     try {
       const challenges = await storage.getQuestChallenges();
       const photos = await storage.getUploadedPhotos();
