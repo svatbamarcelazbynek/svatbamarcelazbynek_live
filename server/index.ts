@@ -290,7 +290,7 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
-  const preferredPort = parseInt(process.env.PORT || "3000", 10);
+  const preferredPort = parseInt(process.env.PORT || "5000", 10);
   const host = process.env.NODE_ENV === 'production' ? '0.0.0.0' : '0.0.0.0';
 
   // Function to find available port
