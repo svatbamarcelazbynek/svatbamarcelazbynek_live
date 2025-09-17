@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, index, json } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, index, json, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -51,7 +51,6 @@ export const uploadedPhotos = pgTable("uploaded_photos", {
   size: integer("size").notNull(),
   uploaderName: text("uploader_name").notNull(),
   questId: varchar("quest_id").references(() => questChallenges.id),
-  likes: integer("likes").notNull().default(0),
   isVerified: boolean("is_verified").notNull().default(false),
   verificationScore: integer("verification_score").default(0), // 0-100
   aiAnalysis: text("ai_analysis"),
@@ -88,10 +87,15 @@ export const photoComments = pgTable("photo_comments", {
 
 export const photoLikes = pgTable("photo_likes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  photoId: varchar("photo_id").notNull().references(() => uploadedPhotos.id),
+  photoId: varchar("photo_id").notNull().references(() => uploadedPhotos.id, { onDelete: "cascade" }),
   voterName: text("voter_name").notNull(),
   createdAt: timestamp("created_at").notNull().default(sql`now()`),
-});
+}, (table) => [
+  index("idx_photo_likes_photo_id").on(table.photoId),
+  index("idx_photo_likes_voter").on(table.voterName),
+  // Prevent duplicate likes from the same user
+  uniqueIndex("idx_photo_likes_unique").on(table.photoId, table.voterName),
+]);
 
 export const questProgress = pgTable("quest_progress", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -154,7 +158,6 @@ export const insertQuestChallengeSchema = createInsertSchema(questChallenges).om
 export const insertUploadedPhotoSchema = createInsertSchema(uploadedPhotos).omit({
   id: true,
   createdAt: true,
-  likes: true,
 });
 
 export const insertPhotoLikeSchema = createInsertSchema(photoLikes).omit({

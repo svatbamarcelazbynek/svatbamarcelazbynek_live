@@ -593,7 +593,6 @@ export class MemStorage implements IStorage {
       size: photo.size,
       uploaderName: photo.uploaderName,
       questId: photo.questId ?? null,
-      likes: 0,
       isVerified: photo.isVerified ?? false,
       verificationScore: photo.verificationScore ?? null,
       aiAnalysis: photo.aiAnalysis ?? null,
@@ -716,14 +715,12 @@ export class MemStorage implements IStorage {
         }
       }
 
-      // Update photo likes count atomically
-      const newLikeCount = Math.max(0, photo.likes - 1);
-      photo.likes = newLikeCount;
-      this.uploadedPhotos.set(photoId, photo);
+      // Compute likes count dynamically
+      const likesCount = Array.from(this.photoLikes.values()).filter(like => like.photoId === photoId).length;
 
       return {
         userHasLiked: false,
-        likes: newLikeCount,
+        likes: likesCount,
         action: 'unliked'
       };
     } else {
@@ -737,14 +734,12 @@ export class MemStorage implements IStorage {
       };
       this.photoLikes.set(likeId, newLike);
 
-      // Update photo likes count atomically
-      const newLikeCount = photo.likes + 1;
-      photo.likes = newLikeCount;
-      this.uploadedPhotos.set(photoId, photo);
+      // Compute likes count dynamically
+      const likesCount = Array.from(this.photoLikes.values()).filter(like => like.photoId === photoId).length;
 
       return {
         userHasLiked: true,
-        likes: newLikeCount,
+        likes: likesCount,
         action: 'liked'
       };
     }
@@ -1867,16 +1862,15 @@ export class DatabaseStorage implements IStorage {
           await tx.delete(photoLikes)
             .where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.voterName, voterName)));
 
-          // Update photo likes count
-          const [updatedPhoto] = await tx
-            .update(uploadedPhotos)
-            .set({ likes: sql`${uploadedPhotos.likes} - 1` })
-            .where(eq(uploadedPhotos.id, photoId))
-            .returning({ likes: uploadedPhotos.likes });
+          // Compute likes count dynamically
+          const [{ count }] = await tx
+            .select({ count: sql<number>`count(*)`.as('count') })
+            .from(photoLikes)
+            .where(eq(photoLikes.photoId, photoId));
 
           return {
             userHasLiked: false,
-            likes: updatedPhoto.likes,
+            likes: Number(count),
             action: 'unliked' as const
           };
         } else {
@@ -1886,16 +1880,15 @@ export class DatabaseStorage implements IStorage {
             voterName,
           });
 
-          // Update photo likes count
-          const [updatedPhoto] = await tx
-            .update(uploadedPhotos)
-            .set({ likes: sql`${uploadedPhotos.likes} + 1` })
-            .where(eq(uploadedPhotos.id, photoId))
-            .returning({ likes: uploadedPhotos.likes });
+          // Compute likes count dynamically
+          const [{ count }] = await tx
+            .select({ count: sql<number>`count(*)`.as('count') })
+            .from(photoLikes)
+            .where(eq(photoLikes.photoId, photoId));
 
           return {
             userHasLiked: true,
-            likes: updatedPhoto.likes,
+            likes: Number(count),
             action: 'liked' as const
           };
         }
