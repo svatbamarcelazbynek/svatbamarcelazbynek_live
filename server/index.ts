@@ -290,11 +290,11 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
-  const preferredPort = parseInt(process.env.PORT || "5000", 10);
+  const basePort = Number(process.env.PORT || 5000);
   const host = process.env.NODE_ENV === 'production' ? '0.0.0.0' : '0.0.0.0';
 
-  // Function to find available port
-  const findAvailablePort = (startPort: number, maxAttempts: number = 10): Promise<number> => {
+  // Development: try ports if 5000 is busy. Production: strict to PORT
+  const findAvailablePort = (startPort: number, maxAttempts: number = 5): Promise<number> => {
     return new Promise((resolve, reject) => {
       let currentPort = startPort;
       let attempts = 0;
@@ -328,15 +328,22 @@ app.use((req, res, next) => {
   };
 
   let actualPort: number;
-  try {
-    actualPort = await findAvailablePort(preferredPort);
-    if (actualPort !== preferredPort) {
-      console.log(`⚠️  Preferred port ${preferredPort} was unavailable, using port ${actualPort} instead`);
+  
+  if (process.env.NODE_ENV === 'production') {
+    // Production: strict port binding
+    actualPort = basePort;
+  } else {
+    // Development: find available port
+    try {
+      actualPort = await findAvailablePort(basePort);
+      if (actualPort !== basePort) {
+        console.log(`⚠️  Port ${basePort} was unavailable, using port ${actualPort} instead`);
+      }
+    } catch (error: any) {
+      console.error(`❌ Failed to find available port: ${error.message}`);
+      await gracefulDatabaseShutdown();
+      process.exit(1);
     }
-  } catch (error: any) {
-    console.error(`❌ Failed to find available port: ${error.message}`);
-    await gracefulDatabaseShutdown();
-    process.exit(1);
   }
 
   const server = app.listen(actualPort, host, (error?: Error) => {
@@ -368,7 +375,18 @@ app.use((req, res, next) => {
       // Use dynamic import with variable to prevent esbuild from processing
       const viteModule = "./vite";
       const { setupVite } = await import(viteModule);
+      
+      // Shield the process from Vite's process.exit during dev mounting
+      const originalExit = (process.exit as any);
+      (process.exit as any) = (code?: number) => {
+        console.warn("🛡️ Suppressed process.exit from Vite logger, code:", code);
+      };
+      
       await setupVite(app, server);
+      
+      // Restore original process.exit
+      process.exit = originalExit;
+      
       console.log("✅ Vite dev server successfully mounted");
     } catch (error: any) {
       console.error("❌ CRITICAL: Vite setup failed - frontend will not be served!");

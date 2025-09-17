@@ -274,6 +274,92 @@ export const insertAiLearningInsightSchema = createInsertSchema(aiLearningInsigh
   lastUpdated: true,
 });
 
+// Wedding details configuration
+export const weddingDetails = pgTable("wedding_details", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  weddingDate: timestamp("wedding_date").notNull(),
+  ceremonyTime: varchar("ceremony_time").notNull().default("12:00"),
+  venue: text("venue").notNull().default("Stará Pošta, Kovalovice 109"),
+  venueAddress: text("venue_address").notNull().default("Kovalovice 109, 664 07 Kovalovice"),
+  groomName: varchar("groom_name").notNull().default("Zbyněk"),
+  brideName: varchar("bride_name").notNull().default("Marcela"),
+  description: text("description"),
+  mapyUrl: text("mapy_url").default("https://mapy.cz/s/2bCb8"),
+  googleMapsUrl: text("google_maps_url").default("https://maps.google.com/?q=Kovalovice+109"),
+  dressCode: text("dress_code"),
+  specialInstructions: text("special_instructions"),
+  contactEmail: varchar("contact_email"),
+  contactPhone: varchar("contact_phone"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertWeddingDetailsSchema = createInsertSchema(weddingDetails).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Story milestones table
+export const storyMilestones = pgTable("story_milestones", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  year: varchar("year").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  location: text("location"),
+  highlight: boolean("highlight").default(false),
+  iconName: varchar("icon_name").notNull().default("Heart"),
+  orderIndex: integer("order_index").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Wedding timeline events table
+export const timelineEvents = pgTable("timeline_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  time: varchar("time").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  location: text("location"),
+  iconName: varchar("icon_name").notNull().default("Clock"),
+  isActive: boolean("is_active").default(false),
+  isCompleted: boolean("is_completed").default(false),
+  orderIndex: integer("order_index").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Menu items table
+export const menuItems = pgTable("menu_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  category: varchar("category").notNull(), // 'appetizer', 'main', 'dessert', 'drinks'
+  name: text("name").notNull(),
+  description: text("description"),
+  isVegetarian: boolean("is_vegetarian").default(false),
+  isAvailable: boolean("is_available").default(true),
+  orderIndex: integer("order_index").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertStoryMilestoneSchema = createInsertSchema(storyMilestones).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTimelineEventSchema = createInsertSchema(timelineEvents).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMenuItemSchema = createInsertSchema(menuItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Auth session table for custom authentication
 export const authSessions = pgTable("auth_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -313,3 +399,11 @@ export type AiLearningInsight = typeof aiLearningInsights.$inferSelect;
 export type InsertAiLearningInsight = z.infer<typeof insertAiLearningInsightSchema>;
 export type PhotoComment = typeof photoComments.$inferSelect;
 export type InsertPhotoComment = z.infer<typeof insertPhotoCommentSchema>;
+export type WeddingDetails = typeof weddingDetails.$inferSelect;
+export type InsertWeddingDetails = z.infer<typeof insertWeddingDetailsSchema>;
+export type StoryMilestone = typeof storyMilestones.$inferSelect;
+export type InsertStoryMilestone = z.infer<typeof insertStoryMilestoneSchema>;
+export type TimelineEvent = typeof timelineEvents.$inferSelect;
+export type InsertTimelineEvent = z.infer<typeof insertTimelineEventSchema>;
+export type MenuItem = typeof menuItems.$inferSelect;
+export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;

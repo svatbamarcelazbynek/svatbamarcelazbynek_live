@@ -4,21 +4,66 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { cs } from "date-fns/locale";
 
 export default function WeddingDetails() {
   const { toast } = useToast();
 
+  // Fetch wedding details from API
+  const { data: weddingDetails, isLoading } = useQuery({
+    queryKey: ["/api/wedding-details"],
+  });
+
+  if (isLoading) {
+    return (
+      <section id="ceremony" className="py-20 bg-gradient-to-br from-cream via-blush to-cream">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center py-20">
+            <div className="text-lg text-charcoal/70">Načítání svatebních detailů...</div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // Use fetched data or fallback to defaults
+  const details = weddingDetails || {
+    weddingDate: new Date('2025-10-11T12:00:00Z'),
+    ceremonyTime: '12:00',
+    venue: 'Stará Pošta, Kovalovice 109',
+    venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
+    groomName: 'Zbyněk',
+    brideName: 'Marcela',
+    mapyUrl: 'https://mapy.cz/s/2bCb8',
+    googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109'
+  };
+
+  const weddingDate = new Date(details.weddingDate);
+  const formattedDate = format(weddingDate, 'EEEE, d. MMMM yyyy', { locale: cs });
+  const startTime = weddingDate.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const endTime = new Date(weddingDate.getTime() + 4 * 60 * 60 * 1000).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
   const openGoogleCalendar = () => {
-    const url = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Svatba+Marcela+a+Zbyn%C4%9Bk&dates=20251011T120000Z/20251011T160000Z&details=Svatba+ve+Star%C3%A1+Po%C5%A1ta,+Kovalovice+109&location=Kovalovice+109,+%C4%8Cesk%C3%A1+republika";
+    const eventTitle = `Svatba ${details.brideName} a ${details.groomName}`;
+    const eventDescription = `Svatba ve ${details.venue}`;
+    const eventLocation = details.venueAddress;
+    
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(eventTitle)}&dates=${startTime}/${endTime}&details=${encodeURIComponent(eventDescription)}&location=${encodeURIComponent(eventLocation)}`;
     window.open(url, '_blank');
   };
 
   const openAppleCalendar = () => {
-    const url = "data:text/calendar;charset=utf8,BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:20251011T120000Z\nDTEND:20251011T160000Z\nSUMMARY:Svatba Marcela a Zbyněk\nDESCRIPTION:Svatba ve Stará Pošta, Kovalovice 109\nLOCATION:Kovalovice 109, Česká republika\nEND:VEVENT\nEND:VCALENDAR";
-    const blob = new Blob([url.replace(/data:text\/calendar;charset=utf8,/, '')], { type: 'text/calendar' });
+    const eventTitle = `Svatba ${details.brideName} a ${details.groomName}`;
+    const eventDescription = `Svatba ve ${details.venue}`;
+    const eventLocation = details.venueAddress;
+    
+    const icsContent = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:${startTime}\nDTEND:${endTime}\nSUMMARY:${eventTitle}\nDESCRIPTION:${eventDescription}\nLOCATION:${eventLocation}\nEND:VEVENT\nEND:VCALENDAR`;
+    const blob = new Blob([icsContent], { type: 'text/calendar' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = 'svatba-marcela-zbynek.ics';
+    link.download = `svatba-${details.brideName.toLowerCase()}-${details.groomName.toLowerCase()}.ics`;
     link.click();
   };
 
@@ -83,7 +128,7 @@ export default function WeddingDetails() {
                     <Calendar className="text-gold" size={20} />
                     <div>
                       <p className="font-semibold text-charcoal">Datum</p>
-                      <p className="text-charcoal/70">Sobota, 11. října 2025</p>
+                      <p className="text-charcoal/70">{formattedDate}</p>
                     </div>
                   </div>
 
@@ -91,7 +136,7 @@ export default function WeddingDetails() {
                     <Clock className="text-gold" size={20} />
                     <div>
                       <p className="font-semibold text-charcoal">Čas</p>
-                      <p className="text-charcoal/70">12:00 - začátek obřadu</p>
+                      <p className="text-charcoal/70">{details.ceremonyTime} - začátek obřadu</p>
                     </div>
                   </div>
 
@@ -99,21 +144,21 @@ export default function WeddingDetails() {
                     <MapPin className="text-gold" size={20} />
                     <div>
                       <p className="font-semibold text-charcoal">Místo</p>
-                      <p className="text-charcoal/70">Stará Pošta, Kovalovice 109</p>
+                      <p className="text-charcoal/70">{details.venue}</p>
                     </div>
                   </div>
 
                   <div className="mt-6">
                     <div className="flex items-center gap-2 mb-2">
                       <Input 
-                        value="Kovalovice 109, 664 07 Kovalovice" 
+                        value={details.venueAddress} 
                         readOnly 
                         className="bg-white/50"
                       />
                       <Button 
                         size="sm"
                         variant="outline"
-                        onClick={() => copyToClipboard("Kovalovice 109, 664 07 Kovalovice")}
+                        onClick={() => copyToClipboard(details.venueAddress)}
                       >
                         <Copy size={16} />
                       </Button>
@@ -147,7 +192,7 @@ export default function WeddingDetails() {
                     <div className="space-y-2">
                       <Button 
                         className="w-full bg-gold hover:bg-gold/90 text-white"
-                        onClick={() => window.open('https://mapy.cz/s/2bCb8', '_blank')}
+                        onClick={() => window.open(details.mapyUrl || 'https://mapy.cz', '_blank')}
                       >
                         <MapPin className="mr-2" size={16} />
                         Mapy.cz
@@ -156,7 +201,7 @@ export default function WeddingDetails() {
                       <Button 
                         variant="outline"
                         className="w-full border-gold text-gold hover:bg-gold/10"
-                        onClick={() => window.open('https://maps.google.com/?q=Kovalovice+109', '_blank')}
+                        onClick={() => window.open(details.googleMapsUrl || `https://maps.google.com/?q=${encodeURIComponent(details.venueAddress)}`, '_blank')}
                       >
                         <MapPin className="mr-2" size={16} />
                         Google Maps
