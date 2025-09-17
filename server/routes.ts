@@ -703,7 +703,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       }, {} as Record<string, any>);
 
       // Get unique uploader emails to fetch user data
-      const uploaderEmails = [...new Set(photos.map(photo => photo.uploaderName))];
+      const uploaderEmails = Array.from(new Set(photos.map(photo => photo.uploaderName)));
       const users: Record<string, any> = {};
 
       // Fetch user data for all uploaders

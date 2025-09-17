@@ -115,7 +115,7 @@ export async function initializeDefaultMiniGames() {
     console.error("❌ Chyba při vytváření mini-her:", error);
 
     // Kontrola, zda je problém s databází
-    if (error.message?.includes('endpoint has been disabled') || error.code === 'XX000') {
+    if ((error as any).message?.includes('endpoint has been disabled') || (error as any).code === 'XX000') {
       console.log("🔄 Databáze není dostupná, inicializuji mini-hry v in-memory storage");
       console.log("💡 Pro opravu: Vytvořte novou PostgreSQL databázi v Replit pomocí Database nástroje");
       console.log("💡 Alternativně: Nastavte SUPABASE_DATABASE_URL pro záložní databázi");

@@ -346,7 +346,7 @@ export const queryClient = new QueryClient({
             console.log('Token expired, clearing auth data and reloading');
             localStorage.removeItem("auth_token");
             localStorage.removeItem("auth_user");
-            window.location.reload();oad();
+            window.location.reload();
             return null;
           }
 

@@ -1012,7 +1012,7 @@ export class MemStorage implements IStorage {
   }
 
   async getUserStreak(userId: string, streakType: string): Promise<any | null> {
-    for (const streak of this.userStreaks.values()) {
+    for (const streak of Array.from(this.userStreaks.values())) {
       if ((streak.userId === userId || streak.userEmail === userId) && streak.streakType === streakType) {
         return streak;
       }

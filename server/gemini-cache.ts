@@ -36,7 +36,9 @@ class GeminiCache {
     // Omezení velikosti cache
     if (this.cache.size >= this.MAX_SIZE) {
       const oldestKey = this.cache.keys().next().value;
-      this.cache.delete(oldestKey);
+      if (oldestKey) {
+        this.cache.delete(oldestKey);
+      }
     }
     
     this.cache.set(hash, {

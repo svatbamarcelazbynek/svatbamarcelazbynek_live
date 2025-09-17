@@ -1,7 +1,13 @@
 
-import { v2 as cloudinary } from 'cloudinary';
+// Cloudinary is optional - only import if available
+let cloudinary: any = null;
+try {
+  cloudinary = require('cloudinary').v2;
+} catch (error) {
+  console.log('Cloudinary not available - using local storage fallback');
+}
 
-if (process.env.CLOUDINARY_URL) {
+if (process.env.CLOUDINARY_URL && cloudinary) {
   cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,
@@ -10,7 +16,7 @@ if (process.env.CLOUDINARY_URL) {
 }
 
 export const uploadToCloudinary = async (filePath: string) => {
-  if (!process.env.CLOUDINARY_URL) {
+  if (!process.env.CLOUDINARY_URL || !cloudinary) {
     return null; // Fallback to local storage
   }
   
