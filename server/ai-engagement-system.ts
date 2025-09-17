@@ -108,7 +108,7 @@ export class AIEngagementSystem {
         .map(([hour, count]) => ({
           timeSlot: `${hour}:00 - ${parseInt(hour) + 1}:00`,
           expectedEngagement: (count as number) / behaviorLogs.length * 100,
-          reason: count > 10 ? 'Nejvyšší aktivita uživatelů' : 'Střední aktivita'
+          reason: (count as number) > 10 ? 'Nejvyšší aktivita uživatelů' : 'Střední aktivita'
         }));
 
       return { recommendations: peakHours };

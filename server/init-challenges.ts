@@ -401,7 +401,7 @@ export async function initializeDefaultChallenges() {
     console.error("❌ Chyba při vytváření výzev:", error);
 
     // Kontrola, zda je problém s databází
-    if (error.message?.includes('endpoint has been disabled') || error.code === 'XX000') {
+    if ((error as any).message?.includes('endpoint has been disabled') || (error as any).code === 'XX000') {
       console.log("🔄 Databáze není dostupná, inicializuji in-memory storage...");
       return await initializeInMemoryChallenges();
     }

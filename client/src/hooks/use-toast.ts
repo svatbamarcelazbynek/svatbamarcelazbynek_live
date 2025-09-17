@@ -152,7 +152,7 @@ type WeddingToastType =
   | 'photo-uploaded'
   | 'wedding-timeline'
 
-interface WeddingToast extends Omit<Toast, 'variant'> {
+interface WeddingToast extends Omit<Toast, 'variant' | 'type'> {
   type: WeddingToastType;
 }
 

@@ -34,6 +34,14 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 
 
 
+// Storage info interface
+interface StorageInfo {
+  uploadsSize: number;
+  totalFiles: number;
+  averageFileSize: number;
+  largestFiles: { name: string; size: number }[];
+}
+
 // Form schemas
 const challengeSchema = z.object({
   title: z.string().min(1, "Název je povinný"),
@@ -103,10 +111,10 @@ function AdminPageContent() {
 
   // Fetch storage info
   const { data: storageInfo, isLoading: storageLoading } = useQuery({
-    queryKey: ["/api/admin/storage"],
+    queryKey: ["/api/storage-info"],
     refetchOnWindowFocus: true,
     refetchInterval: 60000, // Obnovuj každých 60 sekund
-  });
+  }) as { data: StorageInfo | undefined; isLoading: boolean };
 
   // Bulk selection states
   const [selectedChallenges, setSelectedChallenges] = useState<string[]>([]);
