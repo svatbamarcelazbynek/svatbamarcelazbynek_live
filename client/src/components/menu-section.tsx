@@ -2,8 +2,47 @@
 import { Utensils } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { Badge } from "@/components/ui/badge";
+
+interface MenuItem {
+  id: string;
+  category: string;
+  name: string;
+  description?: string;
+  isVegetarian: boolean;
+  isAvailable: boolean;
+  orderIndex: number;
+}
+
+const categoryLabels = {
+  appetizer: "Předkrmy",
+  main: "Hlavní chody", 
+  dessert: "Dezerty",
+  drinks: "Nápoje"
+};
 
 export default function MenuSection() {
+  // Fetch menu items from database
+  const { data: menuItems = [], isLoading } = useQuery<MenuItem[]>({
+    queryKey: ["/api/menu-items"],
+    queryFn: () => apiRequest("/api/menu-items"),
+  });
+
+  // Group items by category
+  const groupedItems = menuItems
+    .filter(item => item.isAvailable)
+    .reduce((acc, item) => {
+      if (!acc[item.category]) acc[item.category] = [];
+      acc[item.category].push(item);
+      return acc;
+    }, {} as Record<string, MenuItem[]>);
+
+  // Sort items within each category
+  Object.keys(groupedItems).forEach(category => {
+    groupedItems[category].sort((a, b) => a.orderIndex - b.orderIndex);
+  });
   return (
     <section id="menu" className="py-20 bg-gradient-to-br from-blush via-cream to-sage">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -39,43 +78,40 @@ export default function MenuSection() {
                 <h3 className="font-display text-2xl font-bold text-charcoal">Svatební menu</h3>
               </div>
 
-              <div className="grid md:grid-cols-2 gap-8">
-                <div>
-                  <h4 className="font-semibold text-charcoal mb-4">Hlavní menu</h4>
-                  <div className="space-y-3">
-                    <div className="p-3 bg-white/30 rounded-lg">
-                      <p className="font-medium text-charcoal">Předkrm</p>
-                      <p className="text-charcoal/70 text-sm">Carpaccio z hovězího s parmazánem</p>
-                    </div>
-                    <div className="p-3 bg-white/30 rounded-lg">
-                      <p className="font-medium text-charcoal">Hlavní chod</p>
-                      <p className="text-charcoal/70 text-sm">Pečená kachna s červeným zelím a knedlíky</p>
-                    </div>
-                    <div className="p-3 bg-white/30 rounded-lg">
-                      <p className="font-medium text-charcoal">Dezert</p>
-                      <p className="text-charcoal/70 text-sm">Svatební dort a zmrzlinový pohár</p>
-                    </div>
-                  </div>
+              {isLoading ? (
+                <div className="text-center py-8">
+                  <div className="text-charcoal/70">Načítání menu...</div>
                 </div>
-
-                <div>
-                  <h4 className="font-semibold text-charcoal mb-4">Nápoje a další</h4>
-                  <div className="space-y-3">
-                    <div className="p-3 bg-white/30 rounded-lg">
-                      <p className="font-medium text-charcoal">Aperitiv</p>
-                      <p className="text-charcoal/70 text-sm">Prosecco, víno, nealko</p>
-                    </div>
-                    <div className="p-3 bg-white/30 rounded-lg">
-                      <p className="font-medium text-charcoal">K hostině</p>
-                      <p className="text-charcoal/70 text-sm">Moravská vína, pivo, nealko nápoje</p>
-                    </div>
-                    <div className="p-3 bg-white/30 rounded-lg">
-                      <p className="font-medium text-charcoal">Vegetariánská varianta</p>
-                      <p className="text-charcoal/70 text-sm">Dostupná na požádání</p>
-                    </div>
-                  </div>
+              ) : Object.keys(groupedItems).length === 0 ? (
+                <div className="text-center py-8">
+                  <div className="text-charcoal/70">Menu bude brzy k dispozici...</div>
                 </div>
-              </div>
+              ) : (
+                <div className="grid md:grid-cols-2 gap-8">
+                  {Object.entries(groupedItems).map(([category, items]) => (
+                    <div key={category}>
+                      <h4 className="font-semibold text-charcoal mb-4">
+                        {categoryLabels[category as keyof typeof categoryLabels] || category}
+                      </h4>
+                      <div className="space-y-3">
+                        {items.map((item) => (
+                          <div key={item.id} className="p-3 bg-white/30 rounded-lg">
+                            <div className="flex items-center gap-2 mb-1">
+                              <p className="font-medium text-charcoal">{item.name}</p>
+                              {item.isVegetarian && (
+                                <Badge variant="secondary" className="text-xs">🌱</Badge>
+                              )}
+                            </div>
+                            {item.description && (
+                              <p className="text-charcoal/70 text-sm">{item.description}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </motion.div>
