@@ -556,14 +556,14 @@
 }
 
 @media (max-width: 768px) {
-  /* Úprava navigace pro tablety */
-  .md\:hidden {
-    display: block !important;
-  }
-
   /* Kompaktnější layout */
   .space-y-8 > * {
     margin-bottom: 1.5rem !important;
+  }
+  
+  /* Lepší spacing pro mobilní zařízení */
+  .space-x-4 > * {
+    margin-right: 0.75rem !important;
   }
 }
 
