@@ -390,6 +390,17 @@ export const timelineEventSchema = z.object({
   orderIndex: z.number().min(0),
 });
 
+// Schéma pro validaci story milestones
+export const storyMilestoneSchema = z.object({
+  year: z.string().min(1, "Rok je povinný"),
+  title: z.string().min(1, "Název je povinný"),
+  description: z.string().min(1, "Popis je povinný"),
+  location: z.string().optional(),
+  highlight: z.boolean(),
+  iconName: z.string(),
+  orderIndex: z.number().min(0),
+});
+
 // Auth session table for custom authentication
 export const authSessions = pgTable("auth_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
