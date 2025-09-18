@@ -5,17 +5,8 @@ import OurStory from "@/components/our-story";
 import VenueSection from "@/components/venue-section";
 import MenuSection from "@/components/menu-section";
 import MusicSection from "@/components/music-section";
-import { Button } from "@/components/ui/button";
-import { Edit, Eye } from "lucide-react";
-import ContentManagementStory from "@/components/admin/content-management-story";
-import ContentManagementMenu from "@/components/admin/content-management-menu";
-import { useState } from "react";
-import { useAuth } from "@/context/AuthContext";
 
 export default function DetailsPage() {
-  const { user } = useAuth();
-  const [editMode, setEditMode] = useState(null); // 'story' or 'menu'
-
   // Ensure page loads at top
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -94,40 +85,9 @@ export default function DetailsPage() {
         </div>
       </section>
 
-      {/* Our Story Section with Edit Option */}
-      <section id="story" className="relative">
-        {user?.isAdmin && (
-          <div className="absolute top-4 right-4 z-10">
-            <Button
-              onClick={() => setEditMode(editMode === 'story' ? null : 'story')}
-              variant={editMode === 'story' ? 'default' : 'outline'}
-              size="sm"
-              className="bg-white/80 backdrop-blur-sm"
-            >
-              {editMode === 'story' ? (
-                <>
-                  <Eye className="h-4 w-4 mr-2" />
-                  Náhled
-                </>
-              ) : (
-                <>
-                  <Edit className="h-4 w-4 mr-2" />
-                  Upravit příběh
-                </>
-              )}
-            </Button>
-          </div>
-        )}
-
-        {editMode === 'story' && user?.isAdmin ? (
-          <div className="py-20 bg-gray-50">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <ContentManagementStory />
-            </div>
-          </div>
-        ) : (
-          <OurStory />
-        )}
+      {/* Our Story Section */}
+      <section id="story">
+        <OurStory />
       </section>
 
       {/* Wedding Timeline - Program */}
@@ -144,40 +104,9 @@ export default function DetailsPage() {
         </div>
       </section>
 
-      {/* Menu Section with Edit Option */}
-      <section id="menu-section" className="relative py-16 bg-gradient-to-br from-blush via-cream to-blush">
-        {user?.isAdmin && (
-          <div className="absolute top-4 right-4 z-10">
-            <Button
-              onClick={() => setEditMode(editMode === 'menu' ? null : 'menu')}
-              variant={editMode === 'menu' ? 'default' : 'outline'}
-              size="sm"
-              className="bg-white/80 backdrop-blur-sm"
-            >
-              {editMode === 'menu' ? (
-                <>
-                  <Eye className="h-4 w-4 mr-2" />
-                  Náhled
-                </>
-              ) : (
-                <>
-                  <Edit className="h-4 w-4 mr-2" />
-                  Upravit menu
-                </>
-              )}
-            </Button>
-          </div>
-        )}
-
-        {editMode === 'menu' && user?.isAdmin ? (
-          <div className="py-20 bg-gray-50">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <ContentManagementMenu />
-            </div>
-          </div>
-        ) : (
-          <MenuSection />
-        )}
+      {/* Menu Section */}
+      <section id="menu-section" className="py-16 bg-gradient-to-br from-blush via-cream to-blush">
+        <MenuSection />
       </section>
 
       {/* Hudba */}
