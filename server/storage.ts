@@ -1541,18 +1541,16 @@ export class MemStorage implements IStorage {
       });
   }
 
-  async createMenuItem(data: {
-    name: string;
-    description?: string;
-    category: string;
-    isVegetarian: boolean;
-    isAvailable: boolean;
-    orderIndex: number;
-  }): Promise<MenuItem> {
+  async createMenuItem(data: InsertMenuItem): Promise<MenuItem> {
     const id = randomUUID();
-    const menuItem = {
+    const menuItem: MenuItem = {
       id,
-      ...data,
+      name: data.name,
+      description: data.description ?? null,
+      category: data.category,
+      isVegetarian: data.isVegetarian ?? false,
+      isAvailable: data.isAvailable ?? true,
+      orderIndex: data.orderIndex ?? 0,
       createdAt: new Date(),
       updatedAt: new Date()
     };
@@ -1561,18 +1559,11 @@ export class MemStorage implements IStorage {
     return menuItem;
   }
 
-  async updateMenuItem(id: string, data: Partial<{
-    name: string;
-    description: string;
-    category: string;
-    isVegetarian: boolean;
-    isAvailable: boolean;
-    orderIndex: number;
-  }>): Promise<MenuItem | null> {
+  async updateMenuItem(id: string, data: Partial<InsertMenuItem>): Promise<MenuItem | null> {
     const existing = this.menuItems.get(id);
     if (!existing) return null;
 
-    const updated = {
+    const updated: MenuItem = {
       ...existing,
       ...data,
       updatedAt: new Date()
@@ -1582,8 +1573,8 @@ export class MemStorage implements IStorage {
     return updated;
   }
 
-  async deleteMenuItem(id: string): Promise<void> {
-    this.menuItems.delete(id);
+  async deleteMenuItem(id: string): Promise<boolean> {
+    return this.menuItems.delete(id);
   }
 
   // Music Sections
