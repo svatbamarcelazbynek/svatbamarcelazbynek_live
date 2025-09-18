@@ -34,6 +34,7 @@ import { ErrorBoundary } from "@/components/ui/error-boundary";
 import ContentManagementStory from "@/components/content-management-story";
 import ContentManagementTimeline from "@/components/content-management-timeline";
 import ContentManagementMenu from "@/components/content-management-menu";
+import ContentManagementMusic from "@/components/content-management-music";
 
 
 
@@ -774,7 +775,7 @@ function AdminPageContent() {
           </div>
 
           {/* Desktop Tabs */}
-          <TabsList className="hidden md:grid w-full grid-cols-11 relative z-10">
+          <TabsList className="hidden md:grid w-full grid-cols-12 relative z-10">
             <TabsTrigger 
               value="challenges" 
               data-testid="tab-challenges"
@@ -837,6 +838,15 @@ function AdminPageContent() {
             >
               <Utensils className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
               <span className="hidden lg:inline">Menu</span>
+            </TabsTrigger>
+            <TabsTrigger 
+              value="music" 
+              data-testid="tab-music"
+              onClick={() => handleTabChange('music')}
+              className="cursor-pointer text-xs lg:text-sm"
+            >
+              <Music className="h-3 w-3 lg:h-4 lg:w-4 mr-1 lg:mr-2" />
+              <span className="hidden lg:inline">Hudba</span>
             </TabsTrigger>
             <TabsTrigger 
               value="ai-analytics" 
@@ -1896,6 +1906,11 @@ function AdminPageContent() {
           {/* Menu Management Tab */}
           <TabsContent value="menu">
             <ContentManagementMenu />
+          </TabsContent>
+
+          {/* Music Tab */}
+          <TabsContent value="music">
+            <ContentManagementMusic />
           </TabsContent>
 
           {/* Wedding Details Tab */}

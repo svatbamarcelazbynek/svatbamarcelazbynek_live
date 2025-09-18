@@ -4,7 +4,7 @@ import express from "express";
 import { storage } from "./storage";
 import { db } from "./db";
 import { z } from "zod";
-import { insertQuestChallengeSchema, registerSchema, loginSchema, uploadedPhotos, questChallenges, questProgress } from "../shared/schema";
+import { insertQuestChallengeSchema, registerSchema, loginSchema, uploadedPhotos, questChallenges, questProgress, insertMusicSectionSchema } from "../shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -2405,6 +2405,69 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error) {
       console.error("Failed to delete menu item:", error);
       res.status(500).json({ message: "Chyba při mazání položky menu" });
+    }
+  });
+
+  // Music Sections API
+  app.get("/api/music-sections", async (req, res) => {
+    try {
+      const musicSections = await storage.getMusicSections();
+      res.json(musicSections);
+    } catch (error) {
+      console.error("Failed to get music sections:", error);
+      res.status(500).json({ message: "Chyba při načítání hudebních sekcí" });
+    }
+  });
+
+  app.post("/api/admin/music-sections", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const validatedData = insertMusicSectionSchema.extend({
+        category: z.enum(['ceremony', 'reception', 'evening_party']),
+        orderIndex: z.coerce.number().min(0)
+      }).parse(req.body);
+      
+      const section = await storage.createMusicSection(validatedData);
+      res.json(section);
+    } catch (error) {
+      console.error("Failed to create music section:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Neplatná data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Chyba při vytváření hudební sekce" });
+    }
+  });
+
+  app.put("/api/admin/music-sections/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const validatedData = insertMusicSectionSchema.extend({
+        category: z.enum(['ceremony', 'reception', 'evening_party']),
+        orderIndex: z.coerce.number().min(0)
+      }).partial().parse(req.body);
+      
+      const section = await storage.updateMusicSection(id, validatedData);
+      res.json(section);
+    } catch (error) {
+      console.error("Failed to update music section:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Neplatná data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Chyba při aktualizaci hudební sekce" });
+    }
+  });
+
+  app.delete("/api/admin/music-sections/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteMusicSection(id);
+      if (deleted) {
+        res.json({ message: "Hudební sekce byla smazána" });
+      } else {
+        res.status(404).json({ message: "Hudební sekce nebyla nalezena" });
+      }
+    } catch (error) {
+      console.error("Failed to delete music section:", error);
+      res.status(500).json({ message: "Chyba při mazání hudební sekce" });
     }
   });
 

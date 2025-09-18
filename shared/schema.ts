@@ -342,6 +342,18 @@ export const menuItems = pgTable("menu_items", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Music sections table
+export const musicSections = pgTable("music_sections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  category: varchar("category").notNull(), // 'ceremony', 'reception', 'evening_party'
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  isActive: boolean("is_active").default(true),
+  orderIndex: integer("order_index").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const insertStoryMilestoneSchema = createInsertSchema(storyMilestones).omit({
   id: true,
   createdAt: true,
@@ -355,6 +367,12 @@ export const insertTimelineEventSchema = createInsertSchema(timelineEvents).omit
 });
 
 export const insertMenuItemSchema = createInsertSchema(menuItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMusicSectionSchema = createInsertSchema(musicSections).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -407,3 +425,5 @@ export type TimelineEvent = typeof timelineEvents.$inferSelect;
 export type InsertTimelineEvent = z.infer<typeof insertTimelineEventSchema>;
 export type MenuItem = typeof menuItems.$inferSelect;
 export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
+export type MusicSection = typeof musicSections.$inferSelect;
+export type InsertMusicSection = z.infer<typeof insertMusicSectionSchema>;
