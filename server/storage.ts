@@ -12,12 +12,22 @@ import {
   miniGameScores,
   weddingDetails,
   type User,
+  type InsertUser,
+  type UpsertUser,
+  type AuthUser,
+  type InsertAuthUser,
   type QuestChallenge,
+  type InsertQuestChallenge,
   type UploadedPhoto,
+  type InsertUploadedPhoto,
   type PhotoLike,
+  type InsertPhotoLike,
   type QuestProgress,
+  type InsertQuestProgress,
   type PhotoComment,
+  type InsertPhotoComment,
   type UserBehaviorLog,
+  type InsertUserBehaviorLog,
   type AiLearningInsight,
   type InsertAiLearningInsight,
   type MiniGame,
@@ -666,7 +676,9 @@ export class MemStorage implements IStorage {
   async updatePhotoLikes(id: string, likes: number): Promise<UploadedPhoto | undefined> {
     const photo = this.uploadedPhotos.get(id);
     if (photo) {
-      photo.likes = likes;
+      // Note: UploadedPhoto doesn't have a likes property in the schema
+      // This method is for interface compatibility but doesn't actually store likes
+      // Likes are stored separately in photoLikes table
       this.uploadedPhotos.set(id, photo);
       return photo;
     }
@@ -1125,13 +1137,19 @@ export class MemStorage implements IStorage {
     // Simulate creating a wedding details record
     const weddingDetailsRecord: WeddingDetails = {
       id: randomUUID(),
-      ...details,
       weddingDate: details.weddingDate || new Date('2025-10-11T12:00:00Z'),
       ceremonyTime: details.ceremonyTime || '12:00',
       venue: details.venue || 'Stará Pošta, Kovalovice 109',
       venueAddress: details.venueAddress || 'Kovalovice 109, 664 07 Kovalovice',
       groomName: details.groomName || 'Zbyněk',
       brideName: details.brideName || 'Marcela',
+      description: details.description ?? null,
+      mapyUrl: details.mapyUrl ?? null,
+      googleMapsUrl: details.googleMapsUrl ?? null,
+      dressCode: details.dressCode ?? null,
+      specialInstructions: details.specialInstructions ?? null,
+      contactEmail: details.contactEmail ?? null,
+      contactPhone: details.contactPhone ?? null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -1255,7 +1273,18 @@ export class MemStorage implements IStorage {
   async createStoryMilestone(milestone: InsertStoryMilestone): Promise<StoryMilestone> {
     // Placeholder for in-memory storage
     console.log("MemStorage: Creating story milestone:", milestone);
-    return { ...milestone, id: randomUUID(), createdAt: new Date(), updatedAt: new Date() };
+    return {
+      id: randomUUID(),
+      title: milestone.title,
+      description: milestone.description,
+      year: milestone.year,
+      location: milestone.location ?? null,
+      highlight: milestone.highlight ?? null,
+      iconName: milestone.iconName || 'Heart',
+      orderIndex: milestone.orderIndex || 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
   }
 
   async updateStoryMilestone(id: string, milestone: Partial<InsertStoryMilestone>): Promise<StoryMilestone> {
@@ -1279,7 +1308,19 @@ export class MemStorage implements IStorage {
   async createTimelineEvent(event: InsertTimelineEvent): Promise<TimelineEvent> {
     // Placeholder for in-memory storage
     console.log("MemStorage: Creating timeline event:", event);
-    return { ...event, id: randomUUID(), createdAt: new Date(), updatedAt: new Date() };
+    return {
+      id: randomUUID(),
+      time: event.time,
+      title: event.title,
+      description: event.description,
+      location: event.location ?? null,
+      iconName: event.iconName || 'Clock',
+      isActive: event.isActive ?? null,
+      isCompleted: event.isCompleted ?? null,
+      orderIndex: event.orderIndex || 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
   }
 
   async updateTimelineEvent(id: string, event: Partial<InsertTimelineEvent>): Promise<TimelineEvent> {
@@ -1303,7 +1344,17 @@ export class MemStorage implements IStorage {
   async createMenuItem(item: InsertMenuItem): Promise<MenuItem> {
     // Placeholder for in-memory storage
     console.log("MemStorage: Creating menu item:", item);
-    return { ...item, id: randomUUID(), createdAt: new Date(), updatedAt: new Date() };
+    return {
+      id: randomUUID(),
+      name: item.name,
+      category: item.category,
+      description: item.description ?? null,
+      orderIndex: item.orderIndex || 0,
+      isVegetarian: item.isVegetarian ?? null,
+      isAvailable: item.isAvailable ?? null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
   }
 
   async updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem> {
