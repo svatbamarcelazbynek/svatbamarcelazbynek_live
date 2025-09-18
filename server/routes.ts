@@ -2216,6 +2216,31 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Wedding Details Endpoints
+  app.get("/api/wedding-details", async (req, res) => {
+    try {
+      const details = await storage.getWeddingDetails();
+      if (details) {
+        res.json(details);
+      } else {
+        res.status(404).json({ message: "Svatební detaily nebyly nalezeny" });
+      }
+    } catch (error) {
+      console.error("Failed to get wedding details:", error);
+      res.status(500).json({ message: "Chyba při načítání svatebních detailů" });
+    }
+  });
+
+  app.put("/api/admin/wedding-details", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const details = await storage.updateWeddingDetails(req.body);
+      res.json(details);
+    } catch (error) {
+      console.error("Failed to update wedding details:", error);
+      res.status(500).json({ message: "Chyba při aktualizaci svatebních detailů" });
+    }
+  });
+
   // Menu Management Endpoints
   app.get("/api/menu-items", async (req, res) => {
     try {

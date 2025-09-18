@@ -1281,6 +1281,38 @@ export class MemStorage implements IStorage {
     return Array.from(this.miniGameScores.values()); // Placeholder, this should return actual mini games
   }
 
+  async getWeddingDetails(): Promise<any | null> {
+    // Return default wedding details for fallback
+    return {
+      id: "default",
+      weddingDate: new Date('2025-10-11T12:00:00Z'),
+      ceremonyTime: '12:00',
+      venue: 'Stará Pošta, Kovalovice 109',
+      venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
+      groomName: 'Zbyněk',
+      brideName: 'Marcela',
+      description: 'Srdečně Vás zveme na naši svatbu!',
+      mapyUrl: 'https://mapy.cz/s/2bCb8',
+      googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109',
+      dressCode: '',
+      specialInstructions: '',
+      contactEmail: 'marcelazbynek@gmail.com',
+      contactPhone: '',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+  }
+
+  async updateWeddingDetails(details: any): Promise<any> {
+    // For in-memory storage, just return the updated details
+    const currentDetails = await this.getWeddingDetails();
+    return {
+      ...currentDetails,
+      ...details,
+      updatedAt: new Date()
+    };
+  }
+
   async getUserLevel(userId: string): Promise<any | null> {
     return this.userLevels.get(userId) || null;
   }
