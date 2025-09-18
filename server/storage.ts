@@ -52,7 +52,7 @@ import {
   userLevels,
 } from "../shared/schema";
 import { db, dbName } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, asc } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
@@ -1531,42 +1531,59 @@ export class MemStorage implements IStorage {
 
   // Wedding Menu Items
   async getMenuItems(): Promise<MenuItem[]> {
-    return Array.from(this.menuItems.values()).sort((a, b) => a.orderIndex - b.orderIndex);
+    return Array.from(this.menuItems.values())
+      .filter(item => item.isAvailable)
+      .sort((a, b) => {
+        if (a.category !== b.category) {
+          return a.category.localeCompare(b.category);
+        }
+        return a.orderIndex - b.orderIndex;
+      });
   }
 
-  async createMenuItem(item: InsertMenuItem): Promise<MenuItem> {
+  async createMenuItem(data: {
+    name: string;
+    description?: string;
+    category: string;
+    isVegetarian: boolean;
+    isAvailable: boolean;
+    orderIndex: number;
+  }): Promise<MenuItem> {
     const id = randomUUID();
-    const menuItem: MenuItem = {
+    const menuItem = {
       id,
-      name: item.name,
-      category: item.category,
-      description: item.description ?? null,
-      orderIndex: item.orderIndex || 0,
-      isVegetarian: item.isVegetarian ?? null,
-      isAvailable: item.isAvailable ?? null,
+      ...data,
       createdAt: new Date(),
-      updatedAt: new Date(),
+      updatedAt: new Date()
     };
+
     this.menuItems.set(id, menuItem);
     return menuItem;
   }
 
-  async updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem> {
-    const existingItem = this.menuItems.get(id);
-    if (existingItem) {
-      const updatedItem: MenuItem = {
-        ...existingItem,
-        ...item,
-        updatedAt: new Date(),
-      };
-      this.menuItems.set(id, updatedItem);
-      return updatedItem;
-    }
-    throw new Error('Menu item not found');
+  async updateMenuItem(id: string, data: Partial<{
+    name: string;
+    description: string;
+    category: string;
+    isVegetarian: boolean;
+    isAvailable: boolean;
+    orderIndex: number;
+  }>): Promise<MenuItem | null> {
+    const existing = this.menuItems.get(id);
+    if (!existing) return null;
+
+    const updated = {
+      ...existing,
+      ...data,
+      updatedAt: new Date()
+    };
+
+    this.menuItems.set(id, updated);
+    return updated;
   }
 
-  async deleteMenuItem(id: string): Promise<boolean> {
-    return this.menuItems.delete(id);
+  async deleteMenuItem(id: string): Promise<void> {
+    this.menuItems.delete(id);
   }
 
   // Music Sections

@@ -31,16 +31,16 @@ function createNeonPool(url: string): Pool {
     min: 0, // No minimum connections to prevent idle timeouts
     idleTimeoutMillis: 300000, // 5 minutes idle timeout
     connectionTimeoutMillis: 10000, // 10 seconds connection timeout
-    
+
     // Neon-specific optimizations
     allowExitOnIdle: true, // Allow pool to close when idle
     maxUses: 7500, // Limit connection reuse to prevent long-lived connections
-    
+
     // Error handling
     application_name: 'wedding-app',
     statement_timeout: 30000, // 30 seconds per statement
     query_timeout: 30000, // 30 seconds per query
-    
+
     // Additional stability settings
     keepAlive: false, // Disable keep-alive to prevent timeouts
     ssl: true // Enable secure TLS with certificate verification
@@ -89,30 +89,30 @@ async function createDatabaseConnectionWithHealthCheck(): Promise<DatabaseConnec
 
   for (const config of connections) {
     if (!config.url || !config.condition(config.url)) continue;
-    
+
     console.log(`🔗 Trying to connect to ${config.name}...`);
-    
+
     for (let attempt = 1; attempt <= config.retryAttempts; attempt++) {
       try {
         const pool = config.createPool(config.url);
         const db = config.createDb(pool as any);
-        
+
         // Add error event handlers to prevent crashes
         if ('on' in pool) {
           pool.on('error', (err: any) => {
             console.warn(`⚠️ ${config.name} pool error:`, err.message);
           });
         }
-        
+
         // Quick health check with timeout
         const healthCheckPromise = db.execute('SELECT 1');
         const timeoutPromise = new Promise((_, reject) => {
           setTimeout(() => reject(new Error('Health check timeout')), 5000);
         });
-        
+
         await Promise.race([healthCheckPromise, timeoutPromise]);
         console.log(`✅ Successfully connected to ${config.name} (attempt ${attempt})`);
-        
+
         return {
           pool,
           db,
@@ -152,16 +152,16 @@ function createDatabaseConnection(): DatabaseConnection {
     // Pro inicializaci použijeme první dostupnou databázi
     if (process.env.DATABASE_URL) {
       console.log("🔗 Connecting to primary database...");
-      
+
       if (process.env.DATABASE_URL.includes('neon.tech')) {
         const neonPool = createNeonPool(process.env.DATABASE_URL);
         const neonDb = drizzle({ client: neonPool, schema });
-        
+
         // Add error handlers to prevent crashes
         neonPool.on('error', (err: any) => {
           console.warn('⚠️ Neon pool error:', err.message);
         });
-        
+
         return {
           pool: neonPool,
           db: neonDb,
@@ -174,11 +174,11 @@ function createDatabaseConnection(): DatabaseConnection {
       } else {
         const nodePool = createNodePool(process.env.DATABASE_URL, true);
         const nodeDb = drizzleNode(nodePool, { schema });
-        
+
         nodePool.on('error', (err: any) => {
           console.warn('⚠️ PostgreSQL pool error:', err.message);
         });
-        
+
         return {
           pool: nodePool,
           db: nodeDb,
@@ -195,11 +195,11 @@ function createDatabaseConnection(): DatabaseConnection {
       console.log("🔗 Connecting to fallback database (Supabase)...");
       const supabasePool = createNodePool(process.env.SUPABASE_DATABASE_URL, true);
       const supabaseDb = drizzleNode(supabasePool, { schema });
-      
+
       supabasePool.on('error', (err: any) => {
         console.warn('⚠️ Supabase pool error:', err.message);
       });
-      
+
       return {
         pool: supabasePool,
         db: supabaseDb,
@@ -253,29 +253,29 @@ export async function testDatabaseConnection(): Promise<boolean> {
   if (!db || !dbConnection.isHealthy) {
     return false;
   }
-  
+
   try {
     // Quick health check with timeout
     const testPromise = db.execute('SELECT 1');
     const timeoutPromise = new Promise((_, reject) => {
       setTimeout(() => reject(new Error('Connection test timeout')), 3000);
     });
-    
+
     await Promise.race([testPromise, timeoutPromise]);
-    
+
     // Update connection health status
     dbConnection.isHealthy = true;
     dbConnection.lastHealthCheck = new Date();
-    
+
     console.log(`✅ Database connection to ${dbName} is healthy`);
     return true;
   } catch (error: any) {
     console.warn(`⚠️ Database connection to ${dbName} failed:`, error.message);
-    
+
     // Mark connection as unhealthy but don't crash
     dbConnection.isHealthy = false;
     dbConnection.lastHealthCheck = new Date();
-    
+
     return false;
   }
 }
@@ -283,7 +283,7 @@ export async function testDatabaseConnection(): Promise<boolean> {
 // Enhanced fallback database switching with proper state management
 export async function switchToFallbackDatabase(): Promise<boolean> {
   console.log('🔄 Switching to fallback database...');
-  
+
   try {
     // Close existing connection gracefully
     if (pool && 'end' in pool) {
@@ -294,16 +294,16 @@ export async function switchToFallbackDatabase(): Promise<boolean> {
         console.warn('⚠️ Error closing connection:', error.message);
       }
     }
-    
+
     const newConnection = await createDatabaseConnectionWithHealthCheck();
-    
+
     if (newConnection.db && newConnection.name !== dbName) {
       // Update global variables safely
       pool = newConnection.pool;
       db = newConnection.db;
       dbName = newConnection.name;
       dbConnection = newConnection;
-      
+
       // Update exports
       Object.assign(exports, {
         pool: newConnection.pool,
@@ -311,7 +311,7 @@ export async function switchToFallbackDatabase(): Promise<boolean> {
         dbName: newConnection.name,
         dbConnection: newConnection
       });
-      
+
       console.log(`✅ Successfully switched to ${newConnection.name}`);
       return true;
     } else if (!newConnection.db) {
@@ -321,34 +321,34 @@ export async function switchToFallbackDatabase(): Promise<boolean> {
       db = null;
       dbName = 'In-Memory-Fallback';
       dbConnection = newConnection;
-      
+
       Object.assign(exports, {
         pool: null,
         db: null,
         dbName: 'In-Memory-Fallback',
         dbConnection: newConnection
       });
-      
+
       return true;
     }
-    
+
     return false;
   } catch (error: any) {
     console.error('❌ Failed to switch to fallback database:', error.message);
-    
+
     // Force fallback to in-memory mode to prevent crashes
     pool = null;
     db = null;
     dbName = 'In-Memory-Emergency';
     dbConnection.isHealthy = false;
-    
+
     Object.assign(exports, {
       pool: null,
       db: null,
       dbName: 'In-Memory-Emergency',
       dbConnection
     });
-    
+
     console.log('💾 Emergency mode: in-memory storage');
     return true; // Return true because we successfully fell back
   }
@@ -365,19 +365,19 @@ export function startDatabaseHealthMonitoring() {
   if (healthMonitoringInterval) {
     clearInterval(healthMonitoringInterval);
   }
-  
+
   healthMonitoringInterval = setInterval(async () => {
     const now = Date.now();
-    
+
     // Skip if we just checked recently
     if (now - lastHealthCheck < MIN_CHECK_INTERVAL) {
       return;
     }
-    
+
     // Only check if connection is marked as healthy or it's been a while
     if (dbConnection.isHealthy || now - lastHealthCheck > HEALTH_CHECK_INTERVAL) {
       lastHealthCheck = now;
-      
+
       try {
         const isHealthy = await testDatabaseConnection();
         if (!isHealthy && dbConnection.name !== 'In-Memory-Fallback') {
@@ -403,9 +403,9 @@ export function stopDatabaseHealthMonitoring() {
 // Graceful shutdown function
 export async function gracefulDatabaseShutdown() {
   console.log('🔄 Closing database connections...');
-  
+
   stopDatabaseHealthMonitoring();
-  
+
   if (pool && 'end' in pool) {
     try {
       await pool.end();

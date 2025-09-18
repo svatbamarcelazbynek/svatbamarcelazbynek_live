@@ -1888,13 +1888,13 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.get("/api/story-milestones", async (req, res) => {
     try {
       console.log("📖 Getting story milestones...");
-      
+
       // Pokud storage nemá implementovanou metodu, vrátit prázdné pole
       if (typeof storage.getStoryMilestones !== 'function') {
         console.log("⚠️ getStoryMilestones not implemented, returning empty array");
         return res.json([]);
       }
-      
+
       const milestones = await storage.getStoryMilestones();
       console.log(`✅ Retrieved ${milestones.length} story milestones`);
       res.json(milestones);
@@ -1908,7 +1908,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.post("/api/admin/story-milestones", requireAdmin, async (req: AuthRequest, res) => {
     try {
       console.log("📝 Creating story milestone...");
-      
+
       // Pokud storage nemá implementovanou metodu, vrátit mock data
       if (typeof storage.createStoryMilestone !== 'function') {
         console.log("⚠️ createStoryMilestone not implemented, returning mock data");
@@ -1920,7 +1920,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         };
         return res.json(mockMilestone);
       }
-      
+
       // Validate input data
       const validatedData = insertStoryMilestoneSchema.parse(req.body);
       const milestone = await storage.createStoryMilestone(validatedData);
@@ -1977,18 +1977,18 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.post("/api/admin/timeline-events", requireAdmin, async (req: AuthRequest, res) => {
     try {
       console.log("📅 Creating timeline event:", req.body);
-      
+
       // Validate input data
       const validatedData = insertTimelineEventSchema.parse(req.body);
       console.log("✅ Validation passed:", validatedData);
-      
+
       const event = await storage.createTimelineEvent(validatedData);
       console.log("✅ Timeline event created:", event);
-      
+
       res.json(event);
     } catch (error) {
       console.error("❌ Failed to create timeline event:", error);
-      
+
       if (error instanceof z.ZodError) {
         console.error("❌ Validation errors:", error.errors);
         return res.status(400).json({
@@ -1999,14 +1999,14 @@ export async function registerRoutes(app: Express): Promise<void> {
           }))
         });
       }
-      
+
       if (error instanceof Error) {
         return res.status(500).json({ 
           message: "Chyba při vytváření události harmonogramu", 
           error: error.message 
         });
       }
-      
+
       res.status(500).json({ message: "Neočekávaná chyba při vytváření události harmonogramu" });
     }
   });
@@ -2088,13 +2088,13 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.get("/api/music-sections", async (req, res) => {
     try {
       console.log("🎵 Getting music sections...");
-      
+
       // Pokud storage nemá implementovanou metodu, vrátit prázdné pole
       if (typeof storage.getMusicSections !== 'function') {
         console.log("⚠️ getMusicSections not implemented, returning empty array");
         return res.json([]);
       }
-      
+
       const musicSections = await storage.getMusicSections();
       console.log(`✅ Retrieved ${musicSections.length} music sections`);
       res.json(musicSections);
