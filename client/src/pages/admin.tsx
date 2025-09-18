@@ -767,6 +767,10 @@ function AdminPageContent() {
               <option value="photos">📸 Fotky</option>
               <option value="progress">👥 Pokrok</option>
               <option value="wedding-details">💒 Svatební detaily</option>
+              <option value="story">💝 Příběh</option>
+              <option value="timeline">⏰ Program</option>
+              <option value="menu">🍽️ Menu</option>
+              <option value="music">🎵 Hudba</option>
               <option value="ai-analytics">👁️ AI Analytics</option>
               <option value="game-control">⚙️ Hra</option>
               <option value="system-status">🛡️ Stav systému</option>
