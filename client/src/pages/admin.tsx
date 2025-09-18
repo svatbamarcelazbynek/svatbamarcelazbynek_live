@@ -153,7 +153,7 @@ function AdminPageContent() {
   const { data: weddingDetails, isLoading: weddingDetailsLoading } = useQuery({
     queryKey: ["/api/wedding-details"],
     refetchOnWindowFocus: true,
-  });
+  }) as { data: any | undefined; isLoading: boolean };
 
   // Form setup
   const form = useForm<ChallengeFormData>({
@@ -660,7 +660,7 @@ function AdminPageContent() {
     activeChallenges: challenges.filter((c: QuestChallenge) => c.isActive).length,
     totalPhotos: photos.length,
     verifiedPhotos: photos.filter((p: UploadedPhoto) => p.isVerified).length,
-    totalLikes: photos.reduce((sum: number, p: UploadedPhoto) => sum + (p.likes || 0), 0),
+    totalLikes: photos.reduce((sum: number, p: any) => sum + (p.likes || 0), 0),
     uniqueUploaders: new Set(photos.map((p: any) => p.uploaderName)).size,
   };
 
