@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import heartsGif from "@assets/hearts_1757535860282.gif";
 
 interface LoadingSpinnerProps {
   size?: "sm" | "md" | "lg";
@@ -7,12 +8,16 @@ interface LoadingSpinnerProps {
 
 export default function LoadingSpinner({ size = "md", className }: LoadingSpinnerProps) {
   const sizeClasses = {
-    sm: "w-4 h-4",
-    md: "w-6 h-6", 
-    lg: "w-8 h-8"
+    sm: "w-8 h-8",
+    md: "w-12 h-12", 
+    lg: "w-16 h-16"
   };
 
   return (
-    <div className={cn("animate-spin rounded-full border-2 border-transparent border-t-current", sizeClasses[size], className)} />
+    <img 
+      src={heartsGif} 
+      alt="Loading..." 
+      className={cn("object-contain", sizeClasses[size], className)} 
+    />
   );
 }
