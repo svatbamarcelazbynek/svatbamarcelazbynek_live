@@ -1370,7 +1370,13 @@ export class DatabaseStorage implements IStorage {
 
     try {
       // Periksa apakah akun admin sudah ada
-      const existingAdmin = await this.getAuthUserByEmail(adminEmail);
+      let existingAdmin;
+      try {
+        existingAdmin = await this.getAuthUserByEmail(adminEmail);
+      } catch (error) {
+        console.log("🔄 Database fallback for admin check");
+        existingAdmin = null;
+      }
 
       if (existingAdmin) {
         // Selalu periksa apakah kata sandi saat ini valid
@@ -2179,6 +2185,10 @@ export class DatabaseStorage implements IStorage {
       return user;
     } catch (error) {
       console.error("Failed to create auth user:", error);
+      if (this.memoryFallback) {
+        console.log("🔄 AUTOMATICKÝ FALLBACK: Přepínám na MemStorage");
+        return await this.memoryFallback.createAuthUser(userData);
+      }
       throw error;
     }
   }
@@ -2190,6 +2200,10 @@ export class DatabaseStorage implements IStorage {
       return user;
     } catch (error) {
       console.error("Failed to get auth user by email:", error);
+      if (this.memoryFallback) {
+        console.log("🔄 AUTOMATICKÝ FALLBACK: Přepínám na MemStorage");
+        return await this.memoryFallback.getAuthUserByEmail(email);
+      }
       return undefined;
     }
   }
@@ -2201,6 +2215,10 @@ export class DatabaseStorage implements IStorage {
       return user;
     } catch (error) {
       console.error("Failed to get auth user by id:", error);
+      if (this.memoryFallback) {
+        console.log("🔄 AUTOMATICKÝ FALLBACK: Přepínám na MemStorage");
+        return await this.memoryFallback.getAuthUserById(id);
+      }
       return undefined;
     }
   }
@@ -2226,6 +2244,10 @@ export class DatabaseStorage implements IStorage {
       return session;
     } catch (error) {
       console.error("Failed to create auth session:", error);
+      if (this.memoryFallback) {
+        console.log("🔄 AUTOMATICKÝ FALLBACK: Přepínám na MemStorage");
+        return await this.memoryFallback.createAuthSession(userId);
+      }
       throw error;
     }
   }
@@ -2239,6 +2261,10 @@ export class DatabaseStorage implements IStorage {
       return session;
     } catch (error) {
       console.error("Failed to get auth session by token:", error);
+      if (this.memoryFallback) {
+        console.log("🔄 AUTOMATICKÝ FALLBACK: Přepínám na MemStorage");
+        return await this.memoryFallback.getAuthSessionByToken(token);
+      }
       return undefined;
     }
   }
@@ -2250,6 +2276,10 @@ export class DatabaseStorage implements IStorage {
       return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error("Failed to delete auth session:", error);
+      if (this.memoryFallback) {
+        console.log("🔄 AUTOMATICKÝ FALLBACK: Přepínám na MemStorage");
+        return await this.memoryFallback.deleteAuthSession(sessionId);
+      }
       return false;
     }
   }
