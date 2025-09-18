@@ -1336,39 +1336,6 @@ export class MemStorage implements IStorage {
       .slice(0, 20);
   }
 
-  // Wedding Details operations
-  async getWeddingDetails(): Promise<WeddingDetails | null> {
-    // In-memory storage doesn't have a persistent wedding details table.
-    // We can simulate a single entry or return null.
-    // For simplicity, returning null for now.
-    return null;
-  }
-
-  async updateWeddingDetails(details: Partial<InsertWeddingDetails>): Promise<WeddingDetails> {
-    // In-memory storage doesn't have a persistent wedding details table.
-    // This is a placeholder implementation.
-    console.warn("MemStorage: updateWeddingDetails called, but this is a placeholder.");
-    // Simulate creating a wedding details record
-    const weddingDetailsRecord: WeddingDetails = {
-      id: randomUUID(),
-      weddingDate: details.weddingDate || new Date('2025-10-11T12:00:00Z'),
-      ceremonyTime: details.ceremonyTime || '12:00',
-      venue: details.venue || 'Stará Pošta, Kovalovice 109',
-      venueAddress: details.venueAddress || 'Kovalovice 109, 664 07 Kovalovice',
-      groomName: details.groomName || 'Zbyněk',
-      brideName: details.brideName || 'Marcela',
-      description: details.description ?? null,
-      mapyUrl: details.mapyUrl ?? null,
-      googleMapsUrl: details.googleMapsUrl ?? null,
-      dressCode: details.dressCode ?? null,
-      specialInstructions: details.specialInstructions ?? null,
-      contactEmail: details.contactEmail ?? null,
-      contactPhone: details.contactPhone ?? null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    return weddingDetailsRecord;
-  }
 
   // Helper to initialize memory storage if needed (e.g., for fallback)
   initializeMemoryStorage(): void {
