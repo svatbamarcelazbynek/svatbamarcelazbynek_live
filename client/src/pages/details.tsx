@@ -5,40 +5,15 @@ import OurStory from "@/components/our-story";
 import VenueSection from "@/components/venue-section";
 import MenuSection from "@/components/menu-section";
 import MusicSection from "@/components/music-section";
-import { Heart, Clock, MapPin, Utensils, Music } from "lucide-react"; // Assuming these icons are available
-
 export default function DetailsPage() {
   // Ensure page loads at top
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
-  const sections = [
-    { id: "ceremony", title: "Obřad", icon: Heart },
-    { id: "story", title: "Náš příběh", icon: Heart },
-    { id: "timeline", title: "Program", icon: Clock },
-    { id: "venue", title: "Místo", icon: MapPin },
-    { id: "menu", title: "Menu", icon: Utensils },
-    { id: "music", title: "Hudba", icon: Music },
-  ];
-
   return (
     <div className="min-h-screen bg-cream">
-      {/* Navigation Bar */}
-      <nav className="sticky top-0 z-50 bg-blush/80 backdrop-blur-sm py-4 shadow-md">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-center space-x-6">
-          {sections.map((section) => (
-            <a
-              key={section.id}
-              href={`#${section.id}`}
-              className="flex items-center text-charcoal hover:text-gold transition-colors duration-300 font-sans text-lg font-medium group"
-            >
-              {/* <section.icon className="h-5 w-5 mr-1 group-hover:scale-110 transition-transform duration-200" /> */}
-              {section.title}
-            </a>
-          ))}
-        </div>
-      </nav>
+      
 
       {/* Svatební obřad - hlavní sekce detaily */}
       <section id="ceremony" className="pt-20"> {/* Added padding to account for sticky nav */}
