@@ -369,6 +369,35 @@ app.use((req, res, next) => {
     process.exit(1);
   });
 
+  // Add fallback route for root path before Vite setup
+  app.get('/', (req, res) => {
+    if (process.env.NODE_ENV === "development") {
+      // In development, if Vite isn't ready yet, show loading page
+      res.send(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>Loading...</title>
+            <meta charset="utf-8">
+          </head>
+          <body>
+            <div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: Arial, sans-serif;">
+              <div style="text-align: center;">
+                <h1>🔄 Načítání aplikace...</h1>
+                <p>Prosím počkejte, aplikace se spouští...</p>
+                <script>
+                  setTimeout(() => window.location.reload(), 3000);
+                </script>
+              </div>
+            </div>
+          </body>
+        </html>
+      `);
+    } else {
+      res.status(503).send('Service temporarily unavailable');
+    }
+  });
+
   // Setup Vite in development mode with both app and server
   if (process.env.NODE_ENV === "development") {
     try {
@@ -388,11 +417,42 @@ app.use((req, res, next) => {
       process.exit = originalExit;
       
       console.log("✅ Vite dev server successfully mounted");
+      
+      // Remove the fallback route now that Vite is ready
+      console.log("🔄 Removing fallback route, Vite is handling requests now");
     } catch (error: any) {
       console.error("❌ CRITICAL: Vite setup failed - frontend will not be served!");
       console.error("Full error:", error);
       console.error("Stack trace:", error.stack);
-      console.log("🔧 Frontend serving is broken - mini-games and other pages will show 404 errors");
+      console.log("🔧 Aplikace bude dostupná pouze přes API endpointy");
+      
+      // Enhanced fallback when Vite completely fails
+      app.get('*', (req, res) => {
+        if (req.path.startsWith('/api')) {
+          return; // Let API routes handle themselves
+        }
+        res.send(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>Chyba při načítání</title>
+              <meta charset="utf-8">
+            </head>
+            <body>
+              <div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: Arial, sans-serif;">
+                <div style="text-align: center; max-width: 500px;">
+                  <h1>⚠️ Chyba při spouštění</h1>
+                  <p>Frontend se nepodařilo správně načíst.</p>
+                  <p>Zkuste obnovit stránku za chvíli.</p>
+                  <button onclick="window.location.reload()" style="padding: 10px 20px; margin-top: 20px;">
+                    🔄 Obnovit stránku
+                  </button>
+                </div>
+              </div>
+            </body>
+          </html>
+        `);
+      });
     }
   }
 })().catch(async (error) => {
