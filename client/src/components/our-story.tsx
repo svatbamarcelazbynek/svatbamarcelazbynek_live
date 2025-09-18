@@ -1,6 +1,16 @@
 import { Heart, Calendar, MapPin, Star, Camera, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+
+const iconMap = {
+  Heart,
+  Star,
+  MapPin,
+  Camera,
+  Sparkles
+};
 
 interface StoryMilestone {
   id: string;
@@ -8,72 +18,20 @@ interface StoryMilestone {
   title: string;
   description: string;
   location?: string;
-  icon: any;
-  image?: string;
-  highlight?: boolean;
+  highlight: boolean;
+  iconName: string;
+  orderIndex: number;
 }
 
-const storyMilestones: StoryMilestone[] = [
-  {
-    id: "meeting",
-    year: "2019",
-    title: "První setkání",
-    description: "Poznali jsme se na společné oslavě přátel. Zbyněk byl ten, kdo se první osmělil a přišel si s Marcelou promluvit. Od prvního rozhovoru bylo jasné, že mezi námi něco je.",
-    location: "Praha",
-    icon: Heart,
-    highlight: true
-  },
-  {
-    id: "first-date",
-    year: "2019",
-    title: "První rande",
-    description: "Naše první oficální rande proběhlo v útulné kavárně v centru Prahy. Povídali jsme si hodiny a ani jsme si nevšimli, jak rychle čas utíká. Věděli jsme, že tohle je začátek něčeho krásného.",
-    location: "Kavárna Louvre, Praha",
-    icon: Star
-  },
-  {
-    id: "relationship",
-    year: "2020",
-    title: "Začátek vztahu",
-    description: "Po několika měsících randění jsme se rozhodli, že chceme být spolu oficiálně. I přes těžké období pandemie jsme zjistili, že spolu dokážeme překonat cokoliv.",
-    icon: Heart
-  },
-  {
-    id: "moving",
-    year: "2021",
-    title: "Společné bydlení",
-    description: "Udělali jsme velký krok a začali bydlet spolu. Náš první společný domov byl malý byt v Brně, ale byl plný lásky a smíchu. Naučili jsme se spolu vařit, uklízet a hlavně se podporovat.",
-    location: "Brno",
-    icon: MapPin
-  },
-  {
-    id: "travels",
-    year: "2022",
-    title: "Cestování světem",
-    description: "Společně jsme začali objevovat svět. Od romantických víkendů v Alpách až po dobrodružnou dovolenou v Chorvatsku. Každá cesta nás k sobě více přiblížila.",
-    location: "Evropa",
-    icon: Camera
-  },
-  {
-    id: "engagement",
-    year: "2024",
-    title: "Zásnuby",
-    description: "V nádherném prostředí Krkonoš, při západu slunce na Sněžce, se Zbyněk zeptal té nejdůležitější otázky. Marcela řekla ANO! Byl to nejkrásnější okamžik našich životů.",
-    location: "Sněžka, Krkonoše",
-    icon: Sparkles,
-    highlight: true
-  },
-  {
-    id: "wedding-prep",
-    year: "2025",
-    title: "Přípravy svatby",
-    description: "Celé měsíce jsme plánovali náš velký den. Od výběru místa přes svatební šaty až po každý detail. Nemůžeme se dočkat, až s vámi budeme slavit naši lásku!",
-    location: "Kovalovice",
-    icon: Heart
-  }
-];
-
 export default function OurStory() {
+  const { data: storyMilestones, error, isLoading } = useQuery<StoryMilestone[]>({
+    queryKey: ["storyMilestones"],
+    queryFn: () => apiRequest("/story-milestones"),
+  });
+
+  if (isLoading) return <p className="text-center py-20">Načítání našeho příběhu...</p>;
+  if (error) return <p className="text-center py-20">Chyba při načítání příběhu: {error.message}</p>;
+
   return (
     <section id="story" className="py-20 bg-gradient-to-br from-cream via-blush to-cream">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -100,18 +58,20 @@ export default function OurStory() {
           <div className="absolute left-1/2 transform -translate-x-1/2 w-1 bg-gradient-to-b from-romantic via-gold to-romantic h-full rounded-full opacity-30" />
 
           <div className="space-y-16">
-            {storyMilestones.map((milestone, index) => {
-              const Icon = milestone.icon;
-              const isLeft = index % 2 === 0;
+            {storyMilestones
+            .sort((a, b) => a.orderIndex - b.orderIndex)
+            .map((milestone, index) => {
+            const Icon = iconMap[milestone.iconName as keyof typeof iconMap] || Heart;
+            const isEven = index % 2 === 0;
 
               return (
                 <motion.div
                   key={milestone.id}
-                  initial={{ opacity: 0, x: isLeft ? -50 : 50 }}
+                  initial={{ opacity: 0, x: isEven ? -50 : 50 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.6, delay: index * 0.1 }}
                   className={`relative flex items-center ${
-                    isLeft ? 'justify-start' : 'justify-end'
+                    isEven ? 'justify-start' : 'justify-end'
                   }`}
                 >
                   {/* Timeline dot */}
@@ -125,7 +85,7 @@ export default function OurStory() {
 
                   {/* Content card */}
                   <Card className={`w-full max-w-md bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 ${
-                    isLeft ? 'mr-auto pr-16' : 'ml-auto pl-16'
+                    isEven ? 'mr-auto pr-16' : 'ml-auto pl-16'
                   } ${milestone.highlight ? 'ring-2 ring-romantic/30' : ''}`}>
                     <CardContent className="p-6">
                       <div className="mb-4">
