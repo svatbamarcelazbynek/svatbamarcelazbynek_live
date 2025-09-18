@@ -15,6 +15,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import AuthForm from "@/components/auth-form";
+import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuContent, NavigationMenuTrigger, navigationMenuTriggerStyle } from "@/components/ui/navigation-menu"; // Assuming these components exist
+import ListItem from "@/components/ui/list-item"; // Assuming ListItem component for NavigationMenu
 
 interface NavigationProps {}
 
@@ -44,7 +46,7 @@ export default function Navigation({}: NavigationProps = {}) {
   useEffect(() => {
     if (location === '/details') {
       let ticking = false;
-      
+
       const handleScroll = () => {
         if (!ticking) {
           requestAnimationFrame(() => {
@@ -185,7 +187,7 @@ export default function Navigation({}: NavigationProps = {}) {
             }
             previousScrollY = scrollY;
           }
-          
+
           ticking = false;
         });
         ticking = true;
@@ -378,27 +380,87 @@ export default function Navigation({}: NavigationProps = {}) {
 
             {/* Desktop Navigation */}
             <div className="hidden lg:flex items-center space-x-1">
-              {navigationItems.map(({ href, label, icon, exact }) => {
-                const isActive = exact ? location === href : location.startsWith(href);
-                return (
-                  <motion.a
-                    key={href}
-                    href={href}
-                    className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
-                      isActive
-                        ? 'bg-romantic text-white shadow-lg'
-                        : 'text-charcoal hover:bg-romantic/10 hover:text-romantic'
-                    }`}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    data-testid={`nav-${href.replace('/', '') || 'home'}`}
-                  >
-                    <span>{icon}</span>
-                    <span>{label}</span>
-                  </motion.a>
-                );
-              })}
+              <NavigationMenu>
+                <NavigationMenuList>
+                  {navigationItems.map(({ href, label, icon, exact }) => {
+                    const isActive = exact ? location === href : location.startsWith(href);
+                    return (
+                      <NavigationMenuItem key={href}>
+                        <NavigationMenuLink
+                          href={href}
+                          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
+                            isActive
+                              ? 'bg-romantic text-white shadow-lg'
+                              : 'text-charcoal hover:bg-romantic/10 hover:text-romantic'
+                          }`}
+                        >
+                          <span>{icon}</span>
+                          <span>{label}</span>
+                        </NavigationMenuLink>
+                      </NavigationMenuItem>
+                    );
+                  })}
+
+                  {/* Menu Item for Wedding Details with Sub-menu */}
+                  <NavigationMenuItem>
+                    <NavigationMenuTrigger className="text-charcoal hover:bg-romantic/10 hover:text-romantic text-sm font-medium px-4 py-2 rounded-xl transition-all duration-200">
+                      Detaily <Sparkles className="text-blush ml-1" size={14} />
+                    </NavigationMenuTrigger>
+                    <NavigationMenuContent>
+                      <ul className="grid gap-3 p-6 md:w-[400px] lg:w-[500px] lg:grid-cols-[.75fr_1fr]">
+                        <li className="row-span-4">
+                          <NavigationMenuLink asChild>
+                            <a
+                              className="flex h-full w-full select-none flex-col justify-end rounded-md bg-gradient-to-b from-muted/50 to-muted p-6 no-underline outline-none focus:shadow-md"
+                              href="/details"
+                            >
+                              <div className="mb-2 mt-4 text-lg font-medium">
+                                Detaily svatby
+                              </div>
+                              <p className="text-sm leading-tight text-muted-foreground">
+                                Všechny informace o našem velkém dni
+                              </p>
+                            </a>
+                          </NavigationMenuLink>
+                        </li>
+                        <ListItem href="/details#story" title="Náš příběh">
+                          Jak jsme se poznali a zamilovali
+                        </ListItem>
+                        <ListItem href="/details#timeline" title="Program dne">
+                          Harmonogram svatebního dne
+                        </ListItem>
+                        <ListItem href="/details#venue" title="Místo konání">
+                          Kde se svatba koná a jak se dostat
+                        </ListItem>
+                        <ListItem href="/details#menu" title="Svatební menu">
+                          Co si pochutnáte během oslavy
+                        </ListItem>
+                        <ListItem href="/details#music" title="Hudba & Zábava">
+                          Program a hudební doprovod
+                        </ListItem>
+                      </ul>
+                    </NavigationMenuContent>
+                  </NavigationMenuItem>
+
+                  {user?.isAdmin && (
+                    <NavigationMenuItem>
+                      <NavigationMenuLink
+                        href="/admin"
+                        className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
+                          location === '/admin'
+                            ? 'bg-romantic text-white shadow-lg'
+                            : 'text-charcoal hover:bg-romantic/10 hover:text-romantic'
+                        }`}
+                      >
+                        <Sparkles className="text-blush" size={14} />
+                        <span>Admin</span>
+                      </NavigationMenuLink>
+                    </NavigationMenuItem>
+                  )}
+                </NavigationMenuList>
+              </NavigationMenu>
             </div>
+
 
             {/* User Section with Useful Features */}
             <div className="flex items-center space-x-3">

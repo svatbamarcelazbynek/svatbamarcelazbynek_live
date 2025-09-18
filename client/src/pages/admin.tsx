@@ -451,7 +451,7 @@ function AdminPageContent() {
         body: JSON.stringify({ difficulty }),
         headers: { 'Content-Type': 'application/json' }
       });
-      
+
       queryClient.invalidateQueries({ queryKey: ["/api/quest-challenges"] });
       toast({ title: "Úspěch", description: response.message });
     } catch (error: any) {
@@ -473,7 +473,7 @@ function AdminPageContent() {
         }),
         headers: { 'Content-Type': 'application/json' }
       });
-      
+
       queryClient.invalidateQueries({ queryKey: ["/api/quest-challenges"] });
       toast({ title: "Úspěch", description: response.message });
     } catch (error: any) {
@@ -526,7 +526,7 @@ function AdminPageContent() {
         }),
         headers: { 'Content-Type': 'application/json' }
       });
-      
+
       queryClient.invalidateQueries({ queryKey: ["/api/quest-challenges"] });
       toast({ title: "Úspěch", description: response.message });
     } catch (error: any) {
@@ -1070,7 +1070,7 @@ function AdminPageContent() {
                               {challenge.isActive ? "🔓" : "🔒"}
                             </Badge>
                           </div>
-                          
+
                           <div className="flex items-center justify-between">
                             <div className="text-xs text-gray-600">
                               {challenge.targetPhotos} fotka • {challenge.points} bodů
@@ -1267,7 +1267,7 @@ function AdminPageContent() {
                               </p>
                             </div>
                           </div>
-                          
+
                           <div className="flex items-center justify-between">
                             <div className="text-xs">
                               {photo.questId ? (
