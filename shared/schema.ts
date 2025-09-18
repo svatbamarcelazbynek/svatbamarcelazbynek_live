@@ -378,6 +378,18 @@ export const insertMusicSectionSchema = createInsertSchema(musicSections).omit({
   updatedAt: true,
 });
 
+// Schéma pro validaci timeline událostí
+export const timelineEventSchema = z.object({
+  time: z.string().min(1, "Čas je povinný").regex(/^[0-2][0-9]:[0-5][0-9]$/, "Formát času musí být HH:MM"),
+  title: z.string().min(1, "Název je povinný"),
+  description: z.string().min(1, "Popis je povinný"),
+  location: z.string().optional(),
+  iconName: z.string(),
+  isActive: z.boolean(),
+  isCompleted: z.boolean(),
+  orderIndex: z.number().min(0),
+});
+
 // Auth session table for custom authentication
 export const authSessions = pgTable("auth_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

@@ -4,7 +4,7 @@ import express from "express";
 import { storage } from "./storage";
 import { db } from "./db";
 import { z } from "zod";
-import { insertQuestChallengeSchema, registerSchema, loginSchema, uploadedPhotos, questChallenges, questProgress, insertMusicSectionSchema } from "../shared/schema";
+import { insertQuestChallengeSchema, registerSchema, loginSchema, uploadedPhotos, questChallenges, questProgress, insertMusicSectionSchema, insertTimelineEventSchema, timelineEventSchema } from "../shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -2337,10 +2337,18 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   app.post("/api/admin/timeline-events", requireAdmin, async (req: AuthRequest, res) => {
     try {
-      const event = await storage.createTimelineEvent(req.body);
+      // Validate input data
+      const validatedData = insertTimelineEventSchema.parse(req.body);
+      const event = await storage.createTimelineEvent(validatedData);
       res.json(event);
     } catch (error) {
       console.error("Failed to create timeline event:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "Neplatná data", 
+          errors: error.errors 
+        });
+      }
       res.status(500).json({ message: "Chyba při vytváření události harmonogramu" });
     }
   });
