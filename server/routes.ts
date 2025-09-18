@@ -1215,16 +1215,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
-  // Story Milestones API endpoints
-  app.get("/api/story-milestones", async (req, res) => {
-    try {
-      const milestones = await storage.getStoryMilestones();
-      res.json(milestones);
-    } catch (error) {
-      console.error("Failed to get story milestones:", error);
-      res.status(500).json({ message: "Chyba při načítání milníků příběhu" });
-    }
-  });
+  
 
   app.post("/api/admin/story-milestones", requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -2080,16 +2071,16 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Pokud storage nemá implementovanou metodu, vrátit prázdné pole
       if (typeof storage.getStoryMilestones !== 'function') {
         console.log("⚠️ getStoryMilestones not implemented, returning empty array");
-        return res.json([]);
+        return res.status(200).json([]);
       }
 
       const milestones = await storage.getStoryMilestones();
       console.log(`✅ Retrieved ${milestones.length} story milestones`);
-      res.json(milestones);
+      res.status(200).json(milestones);
     } catch (error) {
       console.error("Failed to get story milestones:", error);
       // Vrátit prázdné pole místo chyby pro lepší UX
-      res.json([]);
+      res.status(200).json([]);
     }
   });
 

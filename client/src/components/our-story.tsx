@@ -26,11 +26,17 @@ interface StoryMilestone {
 export default function OurStory() {
   const { data: storyMilestones, error, isLoading } = useQuery<StoryMilestone[]>({
     queryKey: ["storyMilestones"],
-    queryFn: () => apiRequest("/story-milestones"),
+    queryFn: () => apiRequest("/api/story-milestones"),
   });
 
   if (isLoading) return <p className="text-center py-20">Načítání našeho příběhu...</p>;
-  if (error) return <p className="text-center py-20">Chyba při načítání příběhu: {error.message}</p>;
+  if (error) {
+    console.error("Story milestones error:", error);
+    return <p className="text-center py-20">Chyba při načítání příběhu. Zkuste obnovit stránku.</p>;
+  }
+
+  // Fallback pro prázdný nebo neexistující obsah
+  const safeMilestones = storyMilestones || [];
 
   return (
     <section id="story" className="py-20 bg-gradient-to-br from-cream via-blush to-cream">
@@ -58,7 +64,7 @@ export default function OurStory() {
           <div className="absolute left-1/2 transform -translate-x-1/2 w-1 bg-gradient-to-b from-romantic via-gold to-romantic h-full rounded-full opacity-30" />
 
           <div className="space-y-16">
-            {storyMilestones
+            {safeMilestones
             .sort((a, b) => a.orderIndex - b.orderIndex)
             .map((milestone, index) => {
             const Icon = iconMap[milestone.iconName as keyof typeof iconMap] || Heart;
