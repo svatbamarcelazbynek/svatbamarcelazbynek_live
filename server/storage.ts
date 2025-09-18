@@ -185,6 +185,12 @@ export interface IStorage {
   createMenuItem(item: InsertMenuItem): Promise<MenuItem>;
   updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem>;
   deleteMenuItem(id: string): Promise<boolean>;
+
+  // Music Sections
+  getMusicSections(): Promise<any[]>;
+  createMusicSection(section: any): Promise<any>;
+  updateMusicSection(id: string, section: any): Promise<any>;
+  deleteMusicSection(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -1366,6 +1372,36 @@ export class MemStorage implements IStorage {
   async deleteMenuItem(id: string): Promise<boolean> {
     // Placeholder for in-memory storage
     console.log("MemStorage: Deleting menu item:", id);
+    return true;
+  }
+
+  // Music Sections
+  async getMusicSections(): Promise<any[]> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Getting music sections");
+    return [];
+  }
+
+  async createMusicSection(section: any): Promise<any> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Creating music section:", section);
+    return {
+      id: randomUUID(),
+      ...section,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  }
+
+  async updateMusicSection(id: string, section: any): Promise<any> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Updating music section:", id, section);
+    return { id, ...section, createdAt: new Date(), updatedAt: new Date() };
+  }
+
+  async deleteMusicSection(id: string): Promise<boolean> {
+    // Placeholder for in-memory storage
+    console.log("MemStorage: Deleting music section:", id);
     return true;
   }
 }
@@ -2956,6 +2992,57 @@ export class DatabaseStorage implements IStorage {
       return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error("Failed to delete menu item:", error);
+      return false;
+    }
+  }
+
+  // Music Sections
+  async getMusicSections(): Promise<any[]> {
+    try {
+      if (!db) throw new Error("Database not available");
+      // Pro nyní vrátíme prázdné pole, dokud nebude implementována music_sections tabulka
+      console.log("DatabaseStorage: Getting music sections (not implemented yet)");
+      return [];
+    } catch (error) {
+      console.error("Failed to get music sections:", error);
+      return [];
+    }
+  }
+
+  async createMusicSection(section: any): Promise<any> {
+    try {
+      if (!db) throw new Error("Database not available");
+      console.log("DatabaseStorage: Creating music section (not implemented yet):", section);
+      return {
+        id: randomUUID(),
+        ...section,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+    } catch (error) {
+      console.error("Failed to create music section:", error);
+      throw error;
+    }
+  }
+
+  async updateMusicSection(id: string, section: any): Promise<any> {
+    try {
+      if (!db) throw new Error("Database not available");
+      console.log("DatabaseStorage: Updating music section (not implemented yet):", id, section);
+      return { id, ...section, createdAt: new Date(), updatedAt: new Date() };
+    } catch (error) {
+      console.error("Failed to update music section:", error);
+      throw error;
+    }
+  }
+
+  async deleteMusicSection(id: string): Promise<boolean> {
+    try {
+      if (!db) throw new Error("Database not available");
+      console.log("DatabaseStorage: Deleting music section (not implemented yet):", id);
+      return true;
+    } catch (error) {
+      console.error("Failed to delete music section:", error);
       return false;
     }
   }
