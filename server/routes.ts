@@ -1215,16 +1215,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
-  // Story Milestones API endpoints
-  app.get("/api/story-milestones", async (req, res) => {
-    try {
-      const milestones = await storage.getStoryMilestones();
-      res.json(milestones);
-    } catch (error) {
-      console.error("Failed to get story milestones:", error);
-      res.status(500).json({ message: "Chyba při načítání milníků příběhu" });
-    }
-  });
+  
 
   app.post("/api/admin/story-milestones", requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -2080,16 +2071,16 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Pokud storage nemá implementovanou metodu, vrátit prázdné pole
       if (typeof storage.getStoryMilestones !== 'function') {
         console.log("⚠️ getStoryMilestones not implemented, returning empty array");
-        return res.json([]);
+        return res.status(200).json([]);
       }
 
       const milestones = await storage.getStoryMilestones();
       console.log(`✅ Retrieved ${milestones.length} story milestones`);
-      res.json(milestones);
+      res.status(200).json(milestones);
     } catch (error) {
       console.error("Failed to get story milestones:", error);
       // Vrátit prázdné pole místo chyby pro lepší UX
-      res.json([]);
+      res.status(200).json([]);
     }
   });
 
@@ -2222,6 +2213,31 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error) {
       console.error("Failed to delete timeline event:", error);
       res.status(500).json({ message: "Chyba při mazání události harmonogramu" });
+    }
+  });
+
+  // Wedding Details Endpoints
+  app.get("/api/wedding-details", async (req, res) => {
+    try {
+      const details = await storage.getWeddingDetails();
+      if (details) {
+        res.json(details);
+      } else {
+        res.status(404).json({ message: "Svatební detaily nebyly nalezeny" });
+      }
+    } catch (error) {
+      console.error("Failed to get wedding details:", error);
+      res.status(500).json({ message: "Chyba při načítání svatebních detailů" });
+    }
+  });
+
+  app.put("/api/admin/wedding-details", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const details = await storage.updateWeddingDetails(req.body);
+      res.json(details);
+    } catch (error) {
+      console.error("Failed to update wedding details:", error);
+      res.status(500).json({ message: "Chyba při aktualizaci svatebních detailů" });
     }
   });
 
