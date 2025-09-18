@@ -1458,7 +1458,9 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Behavior Analytics
   app.get('/api/admin/behavior-analytics', async (req, res) => {
     try {
-      let photos, challenges, progress;
+      let photos: any[] = [];
+      let challenges: any[] = [];
+      let progress: any[] = [];
 
       try {
         // Try database first
@@ -1469,12 +1471,12 @@ export async function registerRoutes(app: Express): Promise<void> {
         // Fallback to mock data if database is unavailable
         photos = [];
         challenges = await storage.getQuestChallenges(); // This will use MemStorage fallback
-        progress = {};
+        progress = [];
       }
 
       // Mock analytics data based on real data
       const analyticsData = {
-        totalSessions: Object.keys(progress).length * 2 || 10, // Approximate sessions
+        totalSessions: progress.length * 2 || 10, // Approximate sessions
         averageSessionDuration: 180, // 3 minutes average
         popularChallenges: challenges
           .map((c: any) => ({

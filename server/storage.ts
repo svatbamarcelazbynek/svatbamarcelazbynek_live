@@ -442,7 +442,7 @@ export class MemStorage implements IStorage {
   private initializeDefaultTimelineEvents(): void {
     const defaultEvents: InsertTimelineEvent[] = [
       {
-        time: new Date('2024-10-11T10:00:00Z'),
+        time: '10:00',
         title: 'Začátek obřadu',
         description: 'Oficiální zahájení svatebního obřadu.',
         location: 'Hlavní sál',
@@ -450,7 +450,7 @@ export class MemStorage implements IStorage {
         orderIndex: 1,
       },
       {
-        time: new Date('2024-10-11T11:00:00Z'),
+        time: '11:00',
         title: 'Výměna prstenů',
         description: 'Symbolický okamžik výměny snubních prstenů.',
         location: 'Hlavní sál',
@@ -458,7 +458,7 @@ export class MemStorage implements IStorage {
         orderIndex: 2,
       },
       {
-        time: new Date('2024-10-11T11:15:00Z'),
+        time: '11:15',
         title: 'První polibek',
         description: 'První polibek novomanželů.',
         location: 'Hlavní sál',
@@ -466,7 +466,7 @@ export class MemStorage implements IStorage {
         orderIndex: 3,
       },
       {
-        time: new Date('2024-10-11T11:30:00Z'),
+        time: '11:30',
         title: 'Gratulace a focení',
         description: 'Přijímání gratulací od hostů a skupinové focení.',
         location: 'Nádvoří',
@@ -474,7 +474,7 @@ export class MemStorage implements IStorage {
         orderIndex: 4,
       },
       {
-        time: new Date('2024-10-11T13:00:00Z'),
+        time: '13:00',
         title: 'Svatební hostina',
         description: 'Oslava s rodinou a přáteli.',
         location: 'Restaurace',
@@ -482,7 +482,7 @@ export class MemStorage implements IStorage {
         orderIndex: 5,
       },
       {
-        time: new Date('2024-10-11T15:00:00Z'),
+        time: '15:00',
         title: 'Krájení dortu',
         description: 'Tradiční krájení svatebního dortu.',
         location: 'Restaurace',
@@ -490,7 +490,7 @@ export class MemStorage implements IStorage {
         orderIndex: 6,
       },
       {
-        time: new Date('2024-10-11T16:00:00Z'),
+        time: '16:00',
         title: 'První tanec',
         description: 'První tanec novomanželů jako manželé.',
         location: 'Taneční parket',
@@ -498,7 +498,7 @@ export class MemStorage implements IStorage {
         orderIndex: 7,
       },
       {
-        time: new Date('2024-10-11T18:00:00Z'),
+        time: '18:00',
         title: 'Zábava a tanec',
         description: 'Pokračování oslav s hudbou a tancem.',
         location: 'Taneční parket',
@@ -516,7 +516,7 @@ export class MemStorage implements IStorage {
       {
         title: 'Naše seznámení',
         description: 'První setkání, které všechno odstartovalo.',
-        year: 2020,
+        year: '2020',
         location: 'Kavárna U Náměstí',
         iconName: 'Handshake',
         orderIndex: 1,
@@ -524,7 +524,7 @@ export class MemStorage implements IStorage {
       {
         title: 'První dovolená',
         description: 'Společná cesta do Itálie, kde jsme se do sebe zamilovali.',
-        year: 2021,
+        year: '2021',
         location: 'Řím, Itálie',
         iconName: 'Airplane',
         orderIndex: 2,
@@ -532,7 +532,7 @@ export class MemStorage implements IStorage {
       {
         title: 'Zásnuby',
         description: 'Ten nezapomenutelný moment, kdy zaznělo "Ano".',
-        year: 2023,
+        year: '2023',
         location: 'Vyšehrad',
         iconName: 'Ring',
         orderIndex: 3,
@@ -540,7 +540,7 @@ export class MemStorage implements IStorage {
       {
         title: 'Plánování svatby',
         description: 'Společné hledání dokonalého místa a termínu.',
-        year: 2024,
+        year: '2024',
         location: 'Domov',
         iconName: 'Calendar',
         orderIndex: 4,
@@ -1558,9 +1558,11 @@ export class MemStorage implements IStorage {
     return menuItem;
   }
 
-  async updateMenuItem(id: string, data: Partial<InsertMenuItem>): Promise<MenuItem | null> {
+  async updateMenuItem(id: string, data: Partial<InsertMenuItem>): Promise<MenuItem> {
     const existing = this.menuItems.get(id);
-    if (!existing) return null;
+    if (!existing) {
+      throw new Error(`Menu item with id ${id} not found`);
+    }
 
     const updated: MenuItem = {
       ...existing,
