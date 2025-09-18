@@ -1873,6 +1873,147 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Story Milestones API
+  app.get("/api/story-milestones", async (req, res) => {
+    try {
+      const milestones = await storage.getStoryMilestones();
+      res.json(milestones);
+    } catch (error) {
+      console.error("Failed to get story milestones:", error);
+      res.status(500).json({ message: "Chyba při načítání milníků příběhu" });
+    }
+  });
+
+  app.post("/api/admin/story-milestones", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const milestone = await storage.createStoryMilestone(req.body);
+      res.json(milestone);
+    } catch (error) {
+      console.error("Failed to create story milestone:", error);
+      res.status(500).json({ message: "Chyba při vytváření milníku příběhu" });
+    }
+  });
+
+  app.put("/api/admin/story-milestones/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const milestone = await storage.updateStoryMilestone(id, req.body);
+      res.json(milestone);
+    } catch (error) {
+      console.error("Failed to update story milestone:", error);
+      res.status(500).json({ message: "Chyba při aktualizaci milníku příběhu" });
+    }
+  });
+
+  app.delete("/api/admin/story-milestones/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteStoryMilestone(id);
+      if (success) {
+        res.json({ message: "Milník příběhu byl smazán" });
+      } else {
+        res.status(404).json({ message: "Milník příběhu nebyl nalezen" });
+      }
+    } catch (error) {
+      console.error("Failed to delete story milestone:", error);
+      res.status(500).json({ message: "Chyba při mazání milníku příběhu" });
+    }
+  });
+
+  // Timeline Events API
+  app.get("/api/timeline-events", async (req, res) => {
+    try {
+      const events = await storage.getTimelineEvents();
+      res.json(events);
+    } catch (error) {
+      console.error("Failed to get timeline events:", error);
+      res.status(500).json({ message: "Chyba při načítání harmonogramu" });
+    }
+  });
+
+  app.post("/api/admin/timeline-events", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const event = await storage.createTimelineEvent(req.body);
+      res.json(event);
+    } catch (error) {
+      console.error("Failed to create timeline event:", error);
+      res.status(500).json({ message: "Chyba při vytváření události" });
+    }
+  });
+
+  app.put("/api/admin/timeline-events/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const event = await storage.updateTimelineEvent(id, req.body);
+      res.json(event);
+    } catch (error) {
+      console.error("Failed to update timeline event:", error);
+      res.status(500).json({ message: "Chyba při aktualizaci události" });
+    }
+  });
+
+  app.delete("/api/admin/timeline-events/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteTimelineEvent(id);
+      if (success) {
+        res.json({ message: "Událost byla smazána" });
+      } else {
+        res.status(404).json({ message: "Událost nebyla nalezena" });
+      }
+    } catch (error) {
+      console.error("Failed to delete timeline event:", error);
+      res.status(500).json({ message: "Chyba při mazání události" });
+    }
+  });
+
+  // Menu Items API
+  app.get("/api/menu-items", async (req, res) => {
+    try {
+      const menuItems = await storage.getMenuItems();
+      res.json(menuItems);
+    } catch (error) {
+      console.error("Failed to get menu items:", error);
+      res.status(500).json({ message: "Chyba při načítání menu" });
+    }
+  });
+
+  app.post("/api/admin/menu-items", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const item = await storage.createMenuItem(req.body);
+      res.json(item);
+    } catch (error) {
+      console.error("Failed to create menu item:", error);
+      res.status(500).json({ message: "Chyba při vytváření položky menu" });
+    }
+  });
+
+  app.put("/api/admin/menu-items/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const item = await storage.updateMenuItem(id, req.body);
+      res.json(item);
+    } catch (error) {
+      console.error("Failed to update menu item:", error);
+      res.status(500).json({ message: "Chyba při aktualizaci položky menu" });
+    }
+  });
+
+  app.delete("/api/admin/menu-items/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteMenuItem(id);
+      if (success) {
+        res.json({ message: "Položka menu byla smazána" });
+      } else {
+        res.status(404).json({ message: "Položka menu nebyla nalezena" });
+      }
+    } catch (error) {
+      console.error("Failed to delete menu item:", error);
+      res.status(500).json({ message: "Chyba při mazání položky menu" });
+    }
+  });
+
   // Admin: Generate AI insights from behavior data
   app.post("/api/admin/generate-ai-insights", async (req, res) => {
     try {
