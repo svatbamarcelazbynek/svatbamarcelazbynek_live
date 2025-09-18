@@ -371,7 +371,53 @@ app.use((req, res, next) => {
 
   // Setup Vite in development mode with both app and server
   if (process.env.NODE_ENV === "development") {
+    // Add temporary fallback route that will be active until Vite is ready
+    let viteReady = false;
+    
+    app.use('*', (req, res, next) => {
+      // Skip API routes
+      if (req.originalUrl.startsWith('/api')) {
+        return next();
+      }
+      
+      // If Vite is ready, let it handle the request
+      if (viteReady) {
+        return next();
+      }
+      
+      // Show loading page while Vite is initializing
+      res.send(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>Loading...</title>
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="2">
+          </head>
+          <body>
+            <div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: Arial, sans-serif;">
+              <div style="text-align: center;">
+                <h1>🔄 Načítání aplikace...</h1>
+                <p>Prosím počkejte, aplikace se spouští...</p>
+                <div style="margin: 20px 0;">
+                  <div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; animation: spin 2s linear infinite; margin: 0 auto;"></div>
+                </div>
+                <style>
+                  @keyframes spin {
+                    0% { transform: rotate(0deg); }
+                    100% { transform: rotate(360deg); }
+                  }
+                </style>
+              </div>
+            </div>
+          </body>
+        </html>
+      `);
+    });
+
     try {
+      console.log("🚀 Inicializace Vite dev serveru...");
+      
       // Use dynamic import with variable to prevent esbuild from processing
       const viteModule = "./vite";
       const { setupVite } = await import(viteModule);
@@ -387,12 +433,45 @@ app.use((req, res, next) => {
       // Restore original process.exit
       process.exit = originalExit;
       
-      console.log("✅ Vite dev server successfully mounted");
+      // Mark Vite as ready - this will allow requests to pass through to Vite
+      viteReady = true;
+      
+      console.log("✅ Vite dev server successfully mounted and ready");
+      console.log(`🌐 Frontend je nyní dostupný na http://localhost:${actualPort}`);
+      
     } catch (error: any) {
       console.error("❌ CRITICAL: Vite setup failed - frontend will not be served!");
       console.error("Full error:", error);
       console.error("Stack trace:", error.stack);
-      console.log("🔧 Frontend serving is broken - mini-games and other pages will show 404 errors");
+      console.log("🔧 Aplikace bude dostupná pouze přes API endpointy");
+      
+      // Enhanced fallback when Vite completely fails
+      app.use('*', (req, res, next) => {
+        if (req.path.startsWith('/api')) {
+          return next(); // Let API routes handle themselves
+        }
+        res.send(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>Chyba při načítání</title>
+              <meta charset="utf-8">
+            </head>
+            <body>
+              <div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: Arial, sans-serif;">
+                <div style="text-align: center; max-width: 500px;">
+                  <h1>⚠️ Chyba při spouštění</h1>
+                  <p>Frontend se nepodařilo správně načíst.</p>
+                  <p>Zkuste obnovit stránku za chvíli.</p>
+                  <button onclick="window.location.reload()" style="padding: 10px 20px; margin-top: 20px;">
+                    🔄 Obnovit stránku
+                  </button>
+                </div>
+              </div>
+            </body>
+          </html>
+        `);
+      });
     }
   }
 })().catch(async (error) => {
