@@ -204,6 +204,10 @@ export class MemStorage implements IStorage {
   private questProgress: Map<string, QuestProgress>;
   private authUsers: Map<string, AuthUser>;
   private authSessions: Map<string, AuthSession>;
+  private timelineEvents: Map<string, TimelineEvent>;
+  private storyMilestones: Map<string, StoryMilestone>;
+  private menuItems: Map<string, MenuItem>;
+  private musicSections: Map<string, any>;
 
   // Gamification data in memory
   private userAchievements: Map<string, any>;
@@ -220,12 +224,21 @@ export class MemStorage implements IStorage {
     this.questProgress = new Map();
     this.authUsers = new Map();
     this.authSessions = new Map();
+    this.timelineEvents = new Map();
+    this.storyMilestones = new Map();
+    this.menuItems = new Map();
+    this.musicSections = new Map();
 
     // Initialize gamification maps
     this.userAchievements = new Map();
     this.userStreaks = new Map();
     this.userLevels = new Map();
     this.miniGameScores = new Map();
+
+    // Initialize default data
+    this.initializeDefaultTimelineEvents();
+    this.initializeDefaultStoryMilestones();
+    this.initializeDefaultMenuItems();
   }
 
   private generateDefaultChallenges(): void {
@@ -425,6 +438,169 @@ export class MemStorage implements IStorage {
       this.createQuestChallenge(challenge);
     });
   }
+
+  private initializeDefaultTimelineEvents(): void {
+    const defaultEvents: InsertTimelineEvent[] = [
+      {
+        time: new Date('2024-10-11T10:00:00Z'),
+        title: 'Začátek obřadu',
+        description: 'Oficiální zahájení svatebního obřadu.',
+        location: 'Hlavní sál',
+        iconName: 'Gavel',
+        orderIndex: 1,
+      },
+      {
+        time: new Date('2024-10-11T11:00:00Z'),
+        title: 'Výměna prstenů',
+        description: 'Symbolický okamžik výměny snubních prstenů.',
+        location: 'Hlavní sál',
+        iconName: 'Ring',
+        orderIndex: 2,
+      },
+      {
+        time: new Date('2024-10-11T11:15:00Z'),
+        title: 'První polibek',
+        description: 'První polibek novomanželů.',
+        location: 'Hlavní sál',
+        iconName: 'Heart',
+        orderIndex: 3,
+      },
+      {
+        time: new Date('2024-10-11T11:30:00Z'),
+        title: 'Gratulace a focení',
+        description: 'Přijímání gratulací od hostů a skupinové focení.',
+        location: 'Nádvoří',
+        iconName: 'Camera',
+        orderIndex: 4,
+      },
+      {
+        time: new Date('2024-10-11T13:00:00Z'),
+        title: 'Svatební hostina',
+        description: 'Oslava s rodinou a přáteli.',
+        location: 'Restaurace',
+        iconName: 'ForkAndKnife',
+        orderIndex: 5,
+      },
+      {
+        time: new Date('2024-10-11T15:00:00Z'),
+        title: 'Krájení dortu',
+        description: 'Tradiční krájení svatebního dortu.',
+        location: 'Restaurace',
+        iconName: 'Cake',
+        orderIndex: 6,
+      },
+      {
+        time: new Date('2024-10-11T16:00:00Z'),
+        title: 'První tanec',
+        description: 'První tanec novomanželů jako manželé.',
+        location: 'Taneční parket',
+        iconName: 'Music',
+        orderIndex: 7,
+      },
+      {
+        time: new Date('2024-10-11T18:00:00Z'),
+        title: 'Zábava a tanec',
+        description: 'Pokračování oslav s hudbou a tancem.',
+        location: 'Taneční parket',
+        iconName: 'PartyPopper',
+        orderIndex: 8,
+      },
+    ];
+    defaultEvents.forEach(event => {
+      this.createTimelineEvent(event);
+    });
+  }
+
+  private initializeDefaultStoryMilestones(): void {
+    const defaultMilestones: InsertStoryMilestone[] = [
+      {
+        title: 'Naše seznámení',
+        description: 'První setkání, které všechno odstartovalo.',
+        year: 2020,
+        location: 'Kavárna U Náměstí',
+        iconName: 'Handshake',
+        orderIndex: 1,
+      },
+      {
+        title: 'První dovolená',
+        description: 'Společná cesta do Itálie, kde jsme se do sebe zamilovali.',
+        year: 2021,
+        location: 'Řím, Itálie',
+        iconName: 'Airplane',
+        orderIndex: 2,
+      },
+      {
+        title: 'Zásnuby',
+        description: 'Ten nezapomenutelný moment, kdy zaznělo "Ano".',
+        year: 2023,
+        location: 'Vyšehrad',
+        iconName: 'Ring',
+        orderIndex: 3,
+      },
+      {
+        title: 'Plánování svatby',
+        description: 'Společné hledání dokonalého místa a termínu.',
+        year: 2024,
+        location: 'Domov',
+        iconName: 'Calendar',
+        orderIndex: 4,
+      },
+    ];
+    defaultMilestones.forEach(milestone => {
+      this.createStoryMilestone(milestone);
+    });
+  }
+
+  private initializeDefaultMenuItems(): void {
+    const defaultMenuItems: InsertMenuItem[] = [
+      {
+        name: 'Svatební menu A',
+        category: 'Předkrmy',
+        description: 'Kapr v trojobalu s bramborovým salátem',
+        isVegetarian: false,
+        orderIndex: 1,
+      },
+      {
+        name: 'Svatební menu B',
+        category: 'Předkrmy',
+        description: 'Svíčková na smetaně s karlovarským knedlíkem',
+        isVegetarian: false,
+        orderIndex: 2,
+      },
+      {
+        name: 'Svatební menu C',
+        category: 'Předkrmy',
+        description: 'Zeleninové rizoto s parmezánem',
+        isVegetarian: true,
+        orderIndex: 3,
+      },
+      {
+        name: 'Dětské menu',
+        category: 'Hlavní chody',
+        description: 'Kuřecí řízek s bramborovou kaší',
+        isVegetarian: false,
+        orderIndex: 4,
+      },
+      {
+        name: 'Svatební dezert',
+        category: 'Dezerty',
+        description: 'Svatební dort (příchuť dle výběru)',
+        isVegetarian: true,
+        orderIndex: 5,
+      },
+      {
+        name: 'Nápoje',
+        category: 'Nápoje',
+        description: 'Široký výběr nealkoholických a alkoholických nápojů',
+        isVegetarian: true,
+        orderIndex: 6,
+      },
+    ];
+    defaultMenuItems.forEach(item => {
+      this.createMenuItem(item);
+    });
+  }
+
 
   async initialize(): Promise<void> {
     this.generateDefaultChallenges();
@@ -1272,15 +1448,13 @@ export class MemStorage implements IStorage {
   // Content Management Methods for Admin Panel
   // Story Milestones
   async getStoryMilestones(): Promise<StoryMilestone[]> {
-    // Placeholder for in-memory storage
-    return [];
+    return Array.from(this.storyMilestones.values());
   }
 
   async createStoryMilestone(milestone: InsertStoryMilestone): Promise<StoryMilestone> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Creating story milestone:", milestone);
-    return {
-      id: randomUUID(),
+    const id = randomUUID();
+    const storyMilestone: StoryMilestone = {
+      id,
       title: milestone.title,
       description: milestone.description,
       year: milestone.year,
@@ -1291,31 +1465,37 @@ export class MemStorage implements IStorage {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
+    this.storyMilestones.set(id, storyMilestone);
+    return storyMilestone;
   }
 
   async updateStoryMilestone(id: string, milestone: Partial<InsertStoryMilestone>): Promise<StoryMilestone> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Updating story milestone:", id, milestone);
-    return { id, ...milestone, createdAt: new Date(), updatedAt: new Date() } as StoryMilestone;
+    const existingMilestone = this.storyMilestones.get(id);
+    if (existingMilestone) {
+      const updatedMilestone: StoryMilestone = {
+        ...existingMilestone,
+        ...milestone,
+        updatedAt: new Date(),
+      };
+      this.storyMilestones.set(id, updatedMilestone);
+      return updatedMilestone;
+    }
+    throw new Error('Story milestone not found');
   }
 
   async deleteStoryMilestone(id: string): Promise<boolean> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Deleting story milestone:", id);
-    return true;
+    return this.storyMilestones.delete(id);
   }
 
   // Timeline Events
   async getTimelineEvents(): Promise<TimelineEvent[]> {
-    // Placeholder for in-memory storage
-    return [];
+    return Array.from(this.timelineEvents.values()).sort((a, b) => a.orderIndex - b.orderIndex);
   }
 
   async createTimelineEvent(event: InsertTimelineEvent): Promise<TimelineEvent> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Creating timeline event:", event);
-    return {
-      id: randomUUID(),
+    const id = randomUUID();
+    const timelineEvent: TimelineEvent = {
+      id,
       time: event.time,
       title: event.title,
       description: event.description,
@@ -1327,31 +1507,37 @@ export class MemStorage implements IStorage {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
+    this.timelineEvents.set(id, timelineEvent);
+    return timelineEvent;
   }
 
   async updateTimelineEvent(id: string, event: Partial<InsertTimelineEvent>): Promise<TimelineEvent> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Updating timeline event:", id, event);
-    return { id, ...event, createdAt: new Date(), updatedAt: new Date() } as TimelineEvent;
+    const existingEvent = this.timelineEvents.get(id);
+    if (existingEvent) {
+      const updatedEvent: TimelineEvent = {
+        ...existingEvent,
+        ...event,
+        updatedAt: new Date(),
+      };
+      this.timelineEvents.set(id, updatedEvent);
+      return updatedEvent;
+    }
+    throw new Error('Timeline event not found');
   }
 
   async deleteTimelineEvent(id: string): Promise<boolean> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Deleting timeline event:", id);
-    return true;
+    return this.timelineEvents.delete(id);
   }
 
   // Wedding Menu Items
   async getMenuItems(): Promise<MenuItem[]> {
-    // Placeholder for in-memory storage
-    return [];
+    return Array.from(this.menuItems.values()).sort((a, b) => a.orderIndex - b.orderIndex);
   }
 
   async createMenuItem(item: InsertMenuItem): Promise<MenuItem> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Creating menu item:", item);
-    return {
-      id: randomUUID(),
+    const id = randomUUID();
+    const menuItem: MenuItem = {
+      id,
       name: item.name,
       category: item.category,
       description: item.description ?? null,
@@ -1361,48 +1547,61 @@ export class MemStorage implements IStorage {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
+    this.menuItems.set(id, menuItem);
+    return menuItem;
   }
 
   async updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Updating menu item:", id, item);
-    return { id, ...item, createdAt: new Date(), updatedAt: new Date() } as MenuItem;
+    const existingItem = this.menuItems.get(id);
+    if (existingItem) {
+      const updatedItem: MenuItem = {
+        ...existingItem,
+        ...item,
+        updatedAt: new Date(),
+      };
+      this.menuItems.set(id, updatedItem);
+      return updatedItem;
+    }
+    throw new Error('Menu item not found');
   }
 
   async deleteMenuItem(id: string): Promise<boolean> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Deleting menu item:", id);
-    return true;
+    return this.menuItems.delete(id);
   }
 
   // Music Sections
   async getMusicSections(): Promise<any[]> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Getting music sections");
-    return [];
+    return Array.from(this.musicSections.values());
   }
 
   async createMusicSection(section: any): Promise<any> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Creating music section:", section);
-    return {
-      id: randomUUID(),
+    const id = randomUUID();
+    const musicSection = {
+      id,
       ...section,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
+    this.musicSections.set(id, musicSection);
+    return musicSection;
   }
 
   async updateMusicSection(id: string, section: any): Promise<any> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Updating music section:", id, section);
-    return { id, ...section, createdAt: new Date(), updatedAt: new Date() };
+    const existingSection = this.musicSections.get(id);
+    if (existingSection) {
+      const updatedSection = {
+        ...existingSection,
+        ...section,
+        updatedAt: new Date(),
+      };
+      this.musicSections.set(id, updatedSection);
+      return updatedSection;
+    }
+    throw new Error('Music section not found');
   }
 
   async deleteMusicSection(id: string): Promise<boolean> {
-    // Placeholder for in-memory storage
-    console.log("MemStorage: Deleting music section:", id);
-    return true;
+    return this.musicSections.delete(id);
   }
 }
 
@@ -3000,7 +3199,7 @@ export class DatabaseStorage implements IStorage {
   async getMusicSections(): Promise<any[]> {
     try {
       if (!db) throw new Error("Database not available");
-      // Pro nyní vrátíme prázdné pole, dokud nebude implementována music_sections tabulka
+      // Pro není implementována music_sections tabulka
       console.log("DatabaseStorage: Getting music sections (not implemented yet)");
       return [];
     } catch (error) {

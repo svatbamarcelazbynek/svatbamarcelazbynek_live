@@ -1976,19 +1976,38 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   app.post("/api/admin/timeline-events", requireAdmin, async (req: AuthRequest, res) => {
     try {
+      console.log("📅 Creating timeline event:", req.body);
+      
       // Validate input data
       const validatedData = insertTimelineEventSchema.parse(req.body);
+      console.log("✅ Validation passed:", validatedData);
+      
       const event = await storage.createTimelineEvent(validatedData);
+      console.log("✅ Timeline event created:", event);
+      
       res.json(event);
     } catch (error) {
-      console.error("Failed to create timeline event:", error);
+      console.error("❌ Failed to create timeline event:", error);
+      
       if (error instanceof z.ZodError) {
+        console.error("❌ Validation errors:", error.errors);
         return res.status(400).json({
-          message: "Neplatná data",
-          errors: error.errors
+          message: "Neplatná data pro události harmonogramu",
+          errors: error.errors.map(e => ({
+            field: e.path.join('.'),
+            message: e.message
+          }))
         });
       }
-      res.status(500).json({ message: "Chyba při vytváření události harmonogramu" });
+      
+      if (error instanceof Error) {
+        return res.status(500).json({ 
+          message: "Chyba při vytváření události harmonogramu", 
+          error: error.message 
+        });
+      }
+      
+      res.status(500).json({ message: "Neočekávaná chyba při vytváření události harmonogramu" });
     }
   });
 
