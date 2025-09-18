@@ -4,7 +4,7 @@ import express from "express";
 import { storage } from "./storage";
 import { db } from "./db";
 import { z } from "zod";
-import { insertQuestChallengeSchema, registerSchema, loginSchema, uploadedPhotos, questChallenges, questProgress, insertMusicSectionSchema } from "../shared/schema";
+import { insertQuestChallengeSchema, registerSchema, loginSchema, uploadedPhotos, questChallenges, questProgress, insertMusicSectionSchema, insertTimelineEventSchema, timelineEventSchema, insertStoryMilestoneSchema } from "../shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -29,14 +29,14 @@ const rateLimitMap = new Map<string, RateLimitEntry>();
 const generateUnauthenticatedIdentifier = (req: any): string => {
   const ip = req.ip || req.connection?.remoteAddress || 'unknown';
   const userAgent = req.get('User-Agent') || '';
-  
+
   // Create a simple hash of user agent to avoid storing full UA strings
   const uaHash = crypto.createHash('sha256').update(userAgent).digest('hex').substring(0, 8);
-  
+
   // Use IP + UA hash + session ID if available for better user distinction
   const sessionId = req.sessionID || req.session?.id || '';
   const sessionHash = sessionId ? crypto.createHash('sha256').update(sessionId).digest('hex').substring(0, 8) : '';
-  
+
   return `unauth_${ip}_${uaHash}${sessionHash ? `_${sessionHash}` : ''}`;
 };
 
@@ -62,28 +62,28 @@ setInterval(() => {
   let cleanedEntries = 0;
   let cleanedRequests = 0;
   const maxAge = 5 * 60 * 1000; // 5 minutes max age for any request timestamp
-  
+
   for (const [key, entry] of entries) {
     // Remove old timestamps from requests array
     const oldLength = entry.requests.length;
     entry.requests = entry.requests.filter(timestamp => now - timestamp < maxAge);
     cleanedRequests += oldLength - entry.requests.length;
     entry.lastCleanup = now;
-    
+
     // Remove entire entry if no recent requests
     if (entry.requests.length === 0 && (now - entry.lastCleanup) > maxAge) {
       rateLimitMap.delete(key);
       cleanedEntries++;
     }
   }
-  
+
   console.log(`Rate limit cleanup: removed ${cleanedEntries} inactive users, ${cleanedRequests} old requests. Current active users: ${rateLimitMap.size}`);
 }, 2 * 60 * 1000); // 2 minutes
 
 // Enhanced sliding window rate limiting with tiered limits
 const createRateLimit = (
-  maxRequestsAuth: number, 
-  maxRequestsUnauth: number, 
+  maxRequestsAuth: number,
+  maxRequestsUnauth: number,
   windowMs: number,
   rateLimitType: string = 'general'
 ) => {
@@ -108,7 +108,7 @@ const createRateLimit = (
     const cutoffTime = now - windowMs;
     const oldRequestsLength = userLimit.requests.length;
     userLimit.requests = userLimit.requests.filter(timestamp => timestamp > cutoffTime);
-    
+
     // Update cleanup timestamp
     if (userLimit.requests.length !== oldRequestsLength) {
       userLimit.lastCleanup = now;
@@ -122,14 +122,14 @@ const createRateLimit = (
       // Calculate when the oldest request in the window will expire
       const oldestRequest = Math.min(...userLimit.requests);
       const resetTime = Math.ceil((oldestRequest + windowMs - now) / 1000);
-      
+
       // Enhanced error message with context
-      const contextMessage = userType === 'unauthenticated' 
+      const contextMessage = userType === 'unauthenticated'
         ? 'Pro vyšší limit se prosím přihlaste.'
         : 'Váš účet má vyšší limit, ale byl překročen.';
-      
+
       console.warn(`Rate limit exceeded [${rateLimitType}]: ${userType} user blocked (${currentRequests}/${maxRequests} in sliding window)`);
-      
+
       return res.status(429).json({
         message: `Příliš mnoho požadavků. Zkuste to prosím za ${Math.max(1, resetTime)} sekund. ${contextMessage}`,
         retryAfter: Math.max(1, resetTime),
@@ -142,18 +142,18 @@ const createRateLimit = (
 
     // Add current request to sliding window
     userLimit.requests.push(now);
-    
+
     // Log rate limit activity for monitoring
     if (process.env.NODE_ENV === 'development' && currentRequests === 0) {
       console.log(`Rate limit [${rateLimitType}]: ${userType} user started activity (${maxRequests} max per ${windowMs/1000}s)`);
     }
-    
+
     // Warning when approaching limit (80% threshold)
     if (currentRequests + 1 >= maxRequests * 0.8) {
       const remaining = maxRequests - (currentRequests + 1);
       console.log(`Rate limit warning [${rateLimitType}]: ${userType} user has ${remaining} requests remaining in sliding window`);
     }
-    
+
     next();
   };
 };
@@ -167,7 +167,7 @@ const uploadRateLimit = createRateLimit(
 );
 
 const likeRateLimit = createRateLimit(
-  75,        // authenticated: 75 likes per minute (higher limit for registered users)  
+  75,        // authenticated: 75 likes per minute (higher limit for registered users)
   30,        // unauthenticated: 30 likes per minute (though this endpoint requires auth)
   60 * 1000, // 1 minute window
   'like'
@@ -198,7 +198,7 @@ const upload = multer({
     try {
       const allowedTypes = [
         'image/jpeg',
-        'image/jpg', 
+        'image/jpg',
         'image/png'
       ];
 
@@ -307,9 +307,9 @@ export async function registerRoutes(app: Express): Promise<void> {
     try {
       const result = loginSchema.safeParse(req.body);
       if (!result.success) {
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: "Neplatné přihlašovací údaje",
-          errors: result.error.errors 
+          errors: result.error.errors
         });
       }
 
@@ -356,9 +356,9 @@ export async function registerRoutes(app: Express): Promise<void> {
     try {
       const result = registerSchema.safeParse(req.body);
       if (!result.success) {
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: "Neplatné registrační údaje",
-          errors: result.error.errors 
+          errors: result.error.errors
         });
       }
 
@@ -455,7 +455,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
 
       const progress = await storage.getQuestProgressByParticipant(userEmail);
-      
+
       // Ensure progress data includes challenge completion stats
       const enrichedProgress = await Promise.all(progress.map(async (p) => {
         try {
@@ -469,7 +469,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           return p;
         }
       }));
-      
+
       res.json(enrichedProgress);
     } catch (error) {
       console.error("Failed to get user quest progress:", error);
@@ -487,12 +487,12 @@ export async function registerRoutes(app: Express): Promise<void> {
       const { levelSystem } = await import("./level-system");
       const level = await levelSystem.getUserLevel(userEmail);
       const experienceToNext = levelSystem.getExperienceForNextLevel(level.experience);
-      
+
       // Get the level requirements for proper display
       const levelReqs = levelSystem.getLevelRequirements();
       const currentLevelReq = levelReqs.find(req => req.level === level.level);
       const nextLevelReq = levelReqs.find(req => req.level === level.level + 1);
-      
+
       res.json({
         ...level,
         experienceToNext,
@@ -515,7 +515,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Check for new achievements based on current progress
       const { achievementSystem } = await import("./achievement-system");
       await achievementSystem.checkUserAchievements(userEmail);
-      
+
       const achievements = await storage.getUserAchievements(userEmail);
       res.json(achievements || []);
     } catch (error) {
@@ -611,8 +611,8 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       console.log(`✅ Progress sync completed for ${userEmail}: +${totalPointsAwarded} XP, ${newAchievements.length} new achievements`);
 
-      res.json({ 
-        message: "Pokrok byl úspěšně synchronizován", 
+      res.json({
+        message: "Pokrok byl úspěšně synchronizován",
         newAchievements: newAchievements.length,
         completedQuests: completedQuests.length,
         uploadedPhotos: userPhotos.length,
@@ -678,7 +678,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.get("/api/quest-progress", async (req, res) => {
     try {
       const questProgress = await storage.getAllQuestProgress();
-      
+
       // Return only aggregated completion status per quest (no PII)
       const questCompletionStatus = questProgress.reduce((acc, progress) => {
         if (!acc[progress.questId]) {
@@ -823,17 +823,17 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.get("/api/photos/:photoId/comments", async (req, res) => {
     try {
       const { photoId } = req.params;
-      
+
       if (!photoId || photoId.trim().length === 0) {
         return res.status(400).json({ message: "Photo ID je povinný" });
       }
 
       console.log(`Getting comments for photo: ${photoId}`);
       const comments = await storage.getPhotoComments(photoId);
-      
+
       // Ensure we always return an array
       const safeComments = Array.isArray(comments) ? comments : [];
-      
+
       console.log(`Returning ${safeComments.length} comments for photo ${photoId}`);
       res.json(safeComments);
     } catch (error) {
@@ -893,24 +893,24 @@ export async function registerRoutes(app: Express): Promise<void> {
 
         if (err instanceof multer.MulterError) {
           if (err.code === 'LIMIT_FILE_SIZE') {
-            return res.status(400).json({ 
-              message: "Soubor je příliš velký. Maximální velikost je 5MB." 
+            return res.status(400).json({
+              message: "Soubor je příliš velký. Maximální velikost je 5MB."
             });
           }
           if (err.code === 'LIMIT_FILE_COUNT') {
-            return res.status(400).json({ 
-              message: "Můžete nahrát pouze jeden soubor najednou." 
+            return res.status(400).json({
+              message: "Můžete nahrát pouze jeden soubor najednou."
             });
           }
           if (err.code === 'LIMIT_UNEXPECTED_FILE') {
-            return res.status(400).json({ 
-              message: "Neočekávaný soubor. Ujistěte se, že uploadujete fotku." 
+            return res.status(400).json({
+              message: "Neočekávaný soubor. Ujistěte se, že uploadujete fotku."
             });
           }
         }
 
-        return res.status(400).json({ 
-          message: err.message || "Chyba při nahrávání souboru" 
+        return res.status(400).json({
+          message: err.message || "Chyba při nahrávání souboru"
         });
       }
       next();
@@ -1021,23 +1021,23 @@ export async function registerRoutes(app: Express): Promise<void> {
             if (challenge) {
               const newPhotosUploaded = progress.photosUploaded + 1;
               const isCompleted = newPhotosUploaded >= challenge.targetPhotos;
-              
+
               await storage.updateQuestProgress(
-                progress.id, 
+                progress.id,
                 newPhotosUploaded,
                 isCompleted
               );
-              
+
               // Award experience points for verified photo upload
               try {
                 const { levelSystem } = await import("./level-system");
                 await levelSystem.addExperience(req.user.email, 10, "nahrání fotky");
-                
+
                 // Award bonus experience and check for quest completion
                 if (isCompleted) {
                   // Add points to user's total score
                   await levelSystem.addExperience(req.user.email, challenge.points, `dokončení výzvy "${challenge.title}"`);
-                  
+
                   // Also log the points in behavior logs for tracking
                   await storage.logUserBehavior({
                     userEmail: req.user.email,
@@ -1045,13 +1045,13 @@ export async function registerRoutes(app: Express): Promise<void> {
                     details: `Dokončil výzvu: ${challenge.title}`,
                     pointsEarned: challenge.points
                   });
-                  
+
                   // Add points to user behavior tracking
                   await storage.addUserPoints(req.user.email, challenge.points);
-                  
+
                   console.log(`🎉 Challenge completed! ${req.user.email} earned ${challenge.points} points for "${challenge.title}"`);
                 }
-                
+
                 // Log photo upload action
                 await storage.logUserBehavior({
                   userEmail: req.user.email,
@@ -1059,11 +1059,11 @@ export async function registerRoutes(app: Express): Promise<void> {
                   details: `Nahrál fotku pro výzvu: ${challenge.title}`,
                   pointsEarned: 10
                 });
-                
+
                 // Check for new achievements
                 const { achievementSystem } = await import("./achievement-system");
                 await achievementSystem.checkUserAchievements(req.user.email);
-                
+
               } catch (levelError) {
                 console.error("Failed to award experience points:", levelError);
               }
@@ -1081,8 +1081,8 @@ export async function registerRoutes(app: Express): Promise<void> {
         verificationScore: uploadedPhoto.verificationScore,
         aiAnalysis: uploadedPhoto.aiAnalysis,
         suggestedImprovements: uploadedPhoto.creativeTips,
-        message: uploadedPhoto.isVerified 
-          ? "Fotka byla úspěšně nahrána a schválena!" 
+        message: uploadedPhoto.isVerified
+          ? "Fotka byla úspěšně nahrána a schválena!"
           : "Fotka byla nahrána, ale nesplnila požadavky výzvy."
       });
 
@@ -1157,8 +1157,8 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   // Health check endpoint for Render
   app.get("/health", (req, res) => {
-    res.json({ 
-      status: "ok", 
+    res.json({
+      status: "ok",
       timestamp: new Date().toISOString(),
       uptime: process.uptime()
     });
@@ -1169,9 +1169,9 @@ export async function registerRoutes(app: Express): Promise<void> {
     try {
       const fs = await import('fs');
       const path = await import('path');
-      
+
       const uploadsDir = path.join(process.cwd(), 'uploads');
-      
+
       if (!fs.existsSync(uploadsDir)) {
         return res.json({
           uploadsSize: 0,
@@ -1244,9 +1244,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       });
     } catch (error) {
       console.error("Debug endpoint error:", error);
-      res.status(500).json({ 
-        error: "Debug failed", 
-        message: error instanceof Error ? error.message : "Unknown error" 
+      res.status(500).json({
+        error: "Debug failed",
+        message: error instanceof Error ? error.message : "Unknown error"
       });
     }
   });
@@ -1279,7 +1279,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.get('/api/admin/behavior-analytics', async (req, res) => {
     try {
       let photos, challenges, progress;
-      
+
       try {
         // Try database first
         photos = await storage.getUploadedPhotos();
@@ -1431,8 +1431,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Mock application of recommendation
       await new Promise(resolve => setTimeout(resolve, 1500));
 
-      res.json({ 
-        success: true, 
+      res.json({
+        success: true,
         message: `Doporučení ${id} bylo úspěšně aplikováno`,
         appliedAt: new Date().toISOString()
       });
@@ -1591,14 +1591,14 @@ export async function registerRoutes(app: Express): Promise<void> {
         });
       }
 
-      res.json({ 
+      res.json({
         checks,
         timestamp: new Date().toISOString(),
         uptime: process.uptime()
       });
     } catch (error) {
       console.error('System status check failed:', error);
-      res.status(500).json({ 
+      res.status(500).json({
         error: 'Nepodařilo se provést kontrolu systému',
         details: error instanceof Error ? error.message : 'Neznámá chyba'
       });
@@ -1694,7 +1694,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
       }
 
-      res.json({ 
+      res.json({
         message: `Úspěšně smazáno ${deletedCount} ze ${challengeIds.length} výzev`,
         deleted: deletedCount,
         total: challengeIds.length
@@ -1724,7 +1724,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
       }
 
-      res.json({ 
+      res.json({
         message: `Úspěšně smazáno ${deletedCount} ze ${photoIds.length} fotek`,
         deleted: deletedCount,
         total: photoIds.length
@@ -1754,7 +1754,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
       }
 
-      res.json({ 
+      res.json({
         message: `Úspěšně ověřeno ${verifiedCount} ze ${photoIds.length} fotek`,
         verified: verifiedCount,
         total: photoIds.length
@@ -1771,7 +1771,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       const { criteria = { all: true } } = req.body;
       const result = await storage.bulkUnlockChallenges(criteria);
 
-      res.json({ 
+      res.json({
         message: `Odemčeno ${result.updated} ze ${result.total} výzev`,
         ...result
       });
@@ -1786,7 +1786,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       const { criteria = { all: true } } = req.body;
       const result = await storage.bulkLockChallenges(criteria);
 
-      res.json({ 
+      res.json({
         message: `Zamčeno ${result.updated} ze ${result.total} výzev`,
         ...result
       });
@@ -1800,7 +1800,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.post("/api/admin/challenges/mass-unlock-by-difficulty", requireAdmin, async (req: AuthRequest, res) => {
     try {
       const { difficulty } = req.body; // 'easy', 'medium', 'hard', 'expert'
-      
+
       const pointsMap = {
         easy: 12,
         medium: 18,
@@ -1818,14 +1818,14 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       for (const challenge of challenges) {
         const shouldUnlock = difficulty === 'expert' ? challenge.points > 22 : challenge.points <= maxPoints;
-        
+
         if (shouldUnlock && !challenge.isActive) {
           await storage.updateQuestChallenge(challenge.id, { ...challenge, isActive: true });
           updated++;
         }
       }
 
-      res.json({ 
+      res.json({
         message: `Odemčeno ${updated} výzev úrovně ${difficulty}`,
         updated,
         difficulty
@@ -1840,7 +1840,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.post("/api/admin/challenges/schedule-unlock", requireAdmin, async (req: AuthRequest, res) => {
     try {
       const { challengeIds, unlockDate } = req.body;
-      
+
       if (!Array.isArray(challengeIds) || challengeIds.length === 0) {
         return res.status(400).json({ message: "Žádné výzvy k naplánování" });
       }
@@ -1896,10 +1896,18 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   app.post("/api/admin/story-milestones", requireAdmin, async (req: AuthRequest, res) => {
     try {
-      const milestone = await storage.createStoryMilestone(req.body);
+      // Validate input data
+      const validatedData = insertStoryMilestoneSchema.parse(req.body);
+      const milestone = await storage.createStoryMilestone(validatedData);
       res.json(milestone);
     } catch (error) {
       console.error("Failed to create story milestone:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({
+          message: "Neplatná data",
+          errors: error.errors
+        });
+      }
       res.status(500).json({ message: "Chyba při vytváření milníku příběhu" });
     }
   });
@@ -1943,404 +1951,18 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   app.post("/api/admin/timeline-events", requireAdmin, async (req: AuthRequest, res) => {
     try {
-      const event = await storage.createTimelineEvent(req.body);
+      // Validate input data
+      const validatedData = insertTimelineEventSchema.parse(req.body);
+      const event = await storage.createTimelineEvent(validatedData);
       res.json(event);
     } catch (error) {
       console.error("Failed to create timeline event:", error);
-      res.status(500).json({ message: "Chyba při vytváření události" });
-    }
-  });
-
-  app.put("/api/admin/timeline-events/:id", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const { id } = req.params;
-      const event = await storage.updateTimelineEvent(id, req.body);
-      res.json(event);
-    } catch (error) {
-      console.error("Failed to update timeline event:", error);
-      res.status(500).json({ message: "Chyba při aktualizaci události" });
-    }
-  });
-
-  app.delete("/api/admin/timeline-events/:id", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const { id } = req.params;
-      const success = await storage.deleteTimelineEvent(id);
-      if (success) {
-        res.json({ message: "Událost byla smazána" });
-      } else {
-        res.status(404).json({ message: "Událost nebyla nalezena" });
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({
+          message: "Neplatná data",
+          errors: error.errors
+        });
       }
-    } catch (error) {
-      console.error("Failed to delete timeline event:", error);
-      res.status(500).json({ message: "Chyba při mazání události" });
-    }
-  });
-
-  // Menu Items API
-  app.get("/api/menu-items", async (req, res) => {
-    try {
-      const menuItems = await storage.getMenuItems();
-      res.json(menuItems);
-    } catch (error) {
-      console.error("Failed to get menu items:", error);
-      res.status(500).json({ message: "Chyba při načítání menu" });
-    }
-  });
-
-  app.post("/api/admin/menu-items", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const item = await storage.createMenuItem(req.body);
-      res.json(item);
-    } catch (error) {
-      console.error("Failed to create menu item:", error);
-      res.status(500).json({ message: "Chyba při vytváření položky menu" });
-    }
-  });
-
-  app.put("/api/admin/menu-items/:id", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const { id } = req.params;
-      const item = await storage.updateMenuItem(id, req.body);
-      res.json(item);
-    } catch (error) {
-      console.error("Failed to update menu item:", error);
-      res.status(500).json({ message: "Chyba při aktualizaci položky menu" });
-    }
-  });
-
-  app.delete("/api/admin/menu-items/:id", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const { id } = req.params;
-      const success = await storage.deleteMenuItem(id);
-      if (success) {
-        res.json({ message: "Položka menu byla smazána" });
-      } else {
-        res.status(404).json({ message: "Položka menu nebyla nalezena" });
-      }
-    } catch (error) {
-      console.error("Failed to delete menu item:", error);
-      res.status(500).json({ message: "Chyba při mazání položky menu" });
-    }
-  });
-
-  // Admin: Generate AI insights from behavior data
-  app.post("/api/admin/generate-ai-insights", async (req, res) => {
-    try {
-      const behaviorLogs = await storage.getUserBehaviorLogs({ limit: 1000 });
-      const photos = await storage.getUploadedPhotos();
-
-      // Analyze photo preferences based on likes
-      const photoLikeData = behaviorLogs
-        .filter(log => log.actionType === 'photo_like')
-        .map(log => {
-          // Extract photo ID from log details (since targetId doesn't exist)
-          let photoId = null;
-          if (log.details) {
-            try {
-              const details = JSON.parse(log.details);
-              photoId = details.photoId;
-            } catch {
-              // If details is just a string, try to extract ID
-              const match = log.details.match(/photo[_\s]id[:\s]+([a-f0-9\-]+)/i);
-              photoId = match ? match[1] : null;
-            }
-          }
-          const photo = photoId ? photos.find(p => p.id === photoId) : null;
-          return { log, photo };
-        })
-        .filter(item => item.photo);
-
-      if (photoLikeData.length > 0) {
-        // Analyze technical quality preferences
-        const qualityPreferences = photoLikeData.reduce((acc, { photo }) => {
-          if (photo?.technicalQuality) {
-            const tq = photo.technicalQuality as any;
-            acc.sharpness += tq.sharpness || 0;
-            acc.composition += tq.composition || 0;
-            acc.lighting += tq.lighting || 0;
-            acc.count += 1;
-          }
-          return acc;
-        }, { sharpness: 0, composition: 0, lighting: 0, count: 0 });
-
-        if (qualityPreferences.count > 0) {
-          const avgPreferences = {
-            sharpness: qualityPreferences.sharpness / qualityPreferences.count,
-            composition: qualityPreferences.composition / qualityPreferences.count,
-            lighting: qualityPreferences.lighting / qualityPreferences.count
-          };
-
-          await storage.createAiInsight({
-            insightType: 'photo_preference',
-            category: 'technical_quality',
-            insightData: {
-              preferences: avgPreferences,
-              analysis: `Uživatelé preferují fotky s průměrnou ostrostí ${(avgPreferences.sharpness * 100).toFixed(1)}%, kompozicí ${(avgPreferences.composition * 100).toFixed(1)}% a osvětlením ${(avgPreferences.lighting * 100).toFixed(1)}%`,
-              recommendations: [
-                avgPreferences.sharpness > 0.7 ? "Pokračujte v požadování ostrých fotek" : "Zlepšete algoritmy pro detekci ostrosti",
-                avgPreferences.composition > 0.6 ? "Dobré kompoziční preference" : "Pomozte uživatelům s kompozicí",
-                avgPreferences.lighting > 0.6 ? "Osvětlení je dobře hodnoceno" : "Věnujte pozornost kvalitě osvětlení"
-              ]
-            },
-            confidence: Math.min(95, Math.floor((qualityPreferences.count / 20) * 100)),
-            sampleSize: qualityPreferences.count
-          });
-        }
-
-        // Analyze emotional content preferences
-        const emotionData = photoLikeData
-          .filter(({ photo }) => photo?.emotions)
-          .reduce((acc, { photo }) => {
-            const emotions = photo!.emotions as string[];
-            emotions.forEach(emotion => {
-              acc[emotion] = (acc[emotion] || 0) + 1;
-            });
-            return acc;
-          }, {} as any);
-
-        if (Object.keys(emotionData).length > 0) {
-          const topEmotions = Object.entries(emotionData)
-            .sort(([,a], [,b]) => (b as number) - (a as number))
-            .slice(0, 5);
-
-          await storage.createAiInsight({
-            insightType: 'photo_preference',
-            category: 'emotional_content',
-            insightData: {
-              topEmotions: topEmotions.map(([emotion, count]) => ({ emotion, count })),
-              analysis: `Nejoblíbenější emoce na fotkách: ${topEmotions.map(([emotion]) => emotion).join(', ')}`,
-              recommendations: [
-                "Zvyšte body za fotky obsahující tyto emoce",
-                "Vytvořte speciální výzvy zaměřené na oblíbené emoce",
-                "Upravte AI algoritmy aby preferovaly tyto emoční stavy"
-              ]
-            },
-            confidence: Math.min(90, Math.floor((Object.values(emotionData).reduce((sum: number, count: any) => sum + count, 0) / 15) * 100)),
-            sampleSize: Object.values(emotionData).reduce((sum: number, count: any) => sum + count, 0)
-          });
-        }
-      }
-
-      res.json({
-        message: "AI insights byly úspěšně vygenerovány",
-        insightsGenerated: photoLikeData.length > 0 ? 2 : 0,
-        sampleSize: photoLikeData.length
-      });
-    } catch (error) {
-      console.error("Error generating AI insights:", error);
-      res.status(500).json({ message: "Failed to generate AI insights" });
-    }
-  });
-
-  // Achievements Endpoints
-  app.get("/api/achievements", async (req, res) => {
-    try {
-      const { achievementSystem } = await import("./achievement-system");
-      const achievements = achievementSystem.getAllAchievements();
-      res.json(achievements);
-    } catch (error) {
-      console.error("Error getting achievements:", error);
-      res.status(500).json({ message: "Failed to get achievements" });
-    }
-  });
-
-  app.get("/api/user/achievements", authenticateUser, async (req: AuthRequest, res) => {
-    try {
-      const user = req.user;
-      if (!user?.email) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-
-      const { achievementSystem } = await import("./achievement-system");
-      const userAchievements = await achievementSystem.getUserAchievements(user.email);
-
-      res.json(userAchievements);
-    } catch (error) {
-      console.error("Error getting user achievements:", error);
-      res.status(500).json({ message: "Failed to get user achievements" });
-    }
-  });
-
-  // Streaks Endpoints
-  app.get("/api/user/streaks", authenticateUser, async (req: AuthRequest, res) => {
-    try {
-      const user = req.user;
-      if (!user?.email) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-
-      const { streakSystem } = await import("./streak-system");
-      const photoStreak = await streakSystem.getUserStreak(user.email, 'photo');
-      const loginStreak = await streakSystem.getUserStreak(user.email, 'login');
-      const challengeStreak = await streakSystem.getUserStreak(user.email, 'challenge');
-
-      res.json({
-        photo: photoStreak,
-        login: loginStreak,
-        challenge: challengeStreak
-      });
-    } catch (error) {
-      console.error("Error getting user streaks:", error);
-      res.status(500).json({ message: "Failed to get user streaks" });
-    }
-  });
-
-  app.get("/api/leaderboards/streaks/:type", async (req, res) => {
-    try {
-      const { type } = req.params;
-      const { streakSystem } = await import("./streak-system");
-      const leaderboard = await streakSystem.getStreakLeaderboard(type as any);
-
-      res.json(leaderboard);
-    } catch (error) {
-      console.error("Error getting streak leaderboard:", error);
-      res.status(500).json({ message: "Failed to get streak leaderboard" });
-    }
-  });
-
-  // Levels Endpoints
-  app.get("/api/user/level", authenticateUser, async (req: AuthRequest, res) => {
-    try {
-      const user = req.user;
-      if (!user?.email) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-
-      const { levelSystem } = await import("./level-system");
-      const userLevel = await levelSystem.getUserLevel(user.email);
-      const nextLevelXP = levelSystem.getExperienceForNextLevel(userLevel.experience);
-
-      res.json({
-        ...userLevel,
-        experienceToNext: nextLevelXP
-      });
-    } catch (error) {
-      console.error("Error getting user level:", error);
-      res.status(500).json({ message: "Failed to get user level" });
-    }
-  });
-
-  app.get("/api/leaderboards/levels", async (req, res) => {
-    try {
-      const { levelSystem } = await import("./level-system");
-      const leaderboard = await levelSystem.getLevelLeaderboard();
-
-      res.json(leaderboard);
-    } catch (error) {
-      console.error("Error getting level leaderboard:", error);
-      res.status(500).json({ message: "Failed to get level leaderboard" });
-    }
-  });
-
-  // Wedding Details Endpoints
-  app.get("/api/wedding-details", async (req, res) => {
-    try {
-      const details = await storage.getWeddingDetails();
-      if (!details) {
-        // Return default details if none exist
-        const defaultDetails = {
-          weddingDate: new Date('2025-10-11T12:00:00Z'),
-          ceremonyTime: '12:00',
-          venue: 'Stará Pošta, Kovalovice 109',
-          venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
-          groomName: 'Zbyněk',
-          brideName: 'Marcela',
-          description: 'Srdečně Vás zveme na naši svatbu!',
-          mapyUrl: 'https://mapy.cz/s/2bCb8',
-          googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109',
-          contactEmail: 'marcelazbynek@gmail.com'
-        };
-        return res.json(defaultDetails);
-      }
-      res.json(details);
-    } catch (error) {
-      console.error("Failed to get wedding details:", error);
-      res.status(500).json({ message: "Chyba při načítání svatebních detailů" });
-    }
-  });
-
-  app.put("/api/admin/wedding-details", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const details = req.body;
-      
-      // Basic validation
-      if (!details.weddingDate || !details.venue) {
-        return res.status(400).json({ message: "Datum svatby a místo konání jsou povinné" });
-      }
-
-      const updatedDetails = await storage.updateWeddingDetails(details);
-      res.json(updatedDetails);
-    } catch (error) {
-      console.error("Failed to update wedding details:", error);
-      res.status(500).json({ message: "Chyba při aktualizaci svatebních detailů" });
-    }
-  });
-
-  // Story Management Endpoints
-  app.get("/api/story-milestones", async (req, res) => {
-    try {
-      const milestones = await storage.getStoryMilestones();
-      res.json(milestones);
-    } catch (error) {
-      console.error("Failed to get story milestones:", error);
-      res.status(500).json({ message: "Chyba při načítání příběhu" });
-    }
-  });
-
-  app.post("/api/admin/story-milestones", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const milestone = await storage.createStoryMilestone(req.body);
-      res.json(milestone);
-    } catch (error) {
-      console.error("Failed to create story milestone:", error);
-      res.status(500).json({ message: "Chyba při vytváření milníku příběhu" });
-    }
-  });
-
-  app.put("/api/admin/story-milestones/:id", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const { id } = req.params;
-      const milestone = await storage.updateStoryMilestone(id, req.body);
-      res.json(milestone);
-    } catch (error) {
-      console.error("Failed to update story milestone:", error);
-      res.status(500).json({ message: "Chyba při aktualizaci milníku příběhu" });
-    }
-  });
-
-  app.delete("/api/admin/story-milestones/:id", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const { id } = req.params;
-      const deleted = await storage.deleteStoryMilestone(id);
-      if (deleted) {
-        res.json({ message: "Milník příběhu byl smazán" });
-      } else {
-        res.status(404).json({ message: "Milník příběhu nebyl nalezen" });
-      }
-    } catch (error) {
-      console.error("Failed to delete story milestone:", error);
-      res.status(500).json({ message: "Chyba při mazání milníku příběhu" });
-    }
-  });
-
-  // Timeline Management Endpoints
-  app.get("/api/timeline-events", async (req, res) => {
-    try {
-      const events = await storage.getTimelineEvents();
-      res.json(events);
-    } catch (error) {
-      console.error("Failed to get timeline events:", error);
-      res.status(500).json({ message: "Chyba při načítání harmonogramu" });
-    }
-  });
-
-  app.post("/api/admin/timeline-events", requireAdmin, async (req: AuthRequest, res) => {
-    try {
-      const event = await storage.createTimelineEvent(req.body);
-      res.json(event);
-    } catch (error) {
-      console.error("Failed to create timeline event:", error);
       res.status(500).json({ message: "Chyba při vytváření události harmonogramu" });
     }
   });
@@ -2435,7 +2057,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         category: z.enum(['ceremony', 'reception', 'evening_party']),
         orderIndex: z.coerce.number().min(0)
       }).parse(req.body);
-      
+
       const section = await storage.createMusicSection(validatedData);
       res.json(section);
     } catch (error) {
@@ -2454,7 +2076,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         category: z.enum(['ceremony', 'reception', 'evening_party']),
         orderIndex: z.coerce.number().min(0)
       }).partial().parse(req.body);
-      
+
       const section = await storage.updateMusicSection(id, validatedData);
       res.json(section);
     } catch (error) {
@@ -2496,11 +2118,11 @@ export async function registerRoutes(app: Express): Promise<void> {
     try {
       const { gameId } = req.params;
       const game = await miniGamesStorage.getMiniGame(gameId);
-      
+
       if (!game) {
         return res.status(404).json({ message: "Mini-hra nebyla nalezena" });
       }
-      
+
       res.json(game);
     } catch (error) {
       console.error("Failed to get mini-game:", error);
@@ -2544,7 +2166,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     try {
       const { gameId } = req.params;
       const limit = Math.min(parseInt(req.query.limit as string) || 10, 50);
-      
+
       const allScores = await miniGamesStorage.getMiniGameScores(gameId);
       const limitedScores = allScores.slice(0, limit);
       res.json(limitedScores);

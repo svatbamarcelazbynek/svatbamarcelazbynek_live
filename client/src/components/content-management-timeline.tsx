@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { timelineEventSchema } from "@shared/schema";
 import { Clock, Users, Heart, Camera, Music, Plus, Edit, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -25,17 +26,6 @@ const iconOptions = [
   { value: "Camera", label: "📸 Fotoaparát", icon: Camera },
   { value: "Music", label: "🎵 Hudba", icon: Music },
 ];
-
-const timelineEventSchema = z.object({
-  time: z.string().min(1, "Čas je povinný").regex(/^[0-2][0-9]:[0-5][0-9]$/, "Formát času musí být HH:MM"),
-  title: z.string().min(1, "Název je povinný"),
-  description: z.string().min(1, "Popis je povinný"),
-  location: z.string().optional(),
-  iconName: z.string(),
-  isActive: z.boolean(),
-  isCompleted: z.boolean(),
-  orderIndex: z.number().min(0),
-});
 
 type TimelineEventFormData = z.infer<typeof timelineEventSchema>;
 

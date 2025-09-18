@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { storyMilestoneSchema } from "@shared/schema";
 import { Heart, Star, MapPin, Camera, Sparkles, Plus, Edit, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -26,16 +27,6 @@ const iconOptions = [
   { value: "Camera", label: "📸 Fotoaparát", icon: Camera },
   { value: "Sparkles", label: "✨ Jiskřičky", icon: Sparkles },
 ];
-
-const storyMilestoneSchema = z.object({
-  year: z.string().min(1, "Rok je povinný"),
-  title: z.string().min(1, "Název je povinný"),
-  description: z.string().min(1, "Popis je povinný"),
-  location: z.string().optional(),
-  highlight: z.boolean(),
-  iconName: z.string(),
-  orderIndex: z.number().min(0),
-});
 
 type StoryMilestoneFormData = z.infer<typeof storyMilestoneSchema>;
 
