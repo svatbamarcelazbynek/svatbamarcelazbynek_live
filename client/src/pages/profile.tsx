@@ -255,8 +255,8 @@ export default function Profile() {
   const { experienceProgress, unlockedAchievements, lockedAchievements, completedQuestsCount } = useMemo(() => {
     // Calculate progress based on current level requirements
     let progress = 0;
-    if (userLevel?.level && userLevel?.experience !== undefined && userLevel?.experienceToNext !== undefined) {
-      // Get proper level requirements from level system
+    if (userLevel?.level && userLevel?.experience !== undefined) {
+      // Get proper level requirements from level system (matching server-side)
       const levelRequirements = [
         { level: 1, experienceRequired: 0 },
         { level: 2, experienceRequired: 100 },
@@ -286,6 +286,16 @@ export default function Profile() {
         // Max level reached
         progress = 100;
       }
+
+      // Debug information
+      console.log('Progress calculation:', {
+        level: userLevel.level,
+        experience: userLevel.experience,
+        experienceToNext: userLevel.experienceToNext,
+        calculatedProgress: progress,
+        currentLevelReq,
+        nextLevelReq
+      });
     }
 
     // Get completed quests count from database

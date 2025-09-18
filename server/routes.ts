@@ -486,12 +486,33 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
 
       const { levelSystem } = await import("./level-system");
-      const level = await levelSystem.getUserLevel(userEmail);
+      
+      // Get user by email first to get the correct ID
+      const user = await storage.getAuthUserByEmail(userEmail);
+      if (!user) {
+        return res.status(400).json({ message: "User not found" });
+      }
+
+      const level = await levelSystem.getUserLevel(user.id);
       const experienceToNext = levelSystem.getExperienceForNextLevel(level.experience);
 
       // Get the level requirements for proper display
       const levelReqs = levelSystem.getLevelRequirements();
       const currentLevelReq = levelReqs.find(req => req.level === level.level);
+      const nextLevelReq = levelReqs.find(req => req.level === level.level + 1);
+
+      // Calculate proper badge and title from level requirements
+      const badge = currentLevelReq?.badge || "🌟";
+      const title = currentLevelReq?.title || level.title || "Svatební nováček";
+
+      res.json({
+        ...level,
+        badge,
+        title,
+        experienceToNext,
+        level: level.level,
+        experience: level.experience
+      });eq.level === level.level);
       const nextLevelReq = levelReqs.find(req => req.level === level.level + 1);
 
       res.json({
