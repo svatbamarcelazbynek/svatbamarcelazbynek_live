@@ -44,10 +44,31 @@ export function BehaviorAnalytics() {
     setLoading(true);
     try {
       const response = await fetch('/api/admin/behavior-analytics');
+      if (!response.ok) {
+        throw new Error('Failed to fetch analytics');
+      }
       const analyticsData = await response.json();
-      setData(analyticsData);
+      
+      // Ensure data has proper structure with defaults
+      setData({
+        totalSessions: analyticsData.totalSessions || 0,
+        averageSessionDuration: analyticsData.averageSessionDuration || 0,
+        popularChallenges: analyticsData.popularChallenges || [],
+        peakHours: analyticsData.peakHours || [],
+        userRetentionRate: analyticsData.userRetentionRate || 0,
+        photoUploadSuccess: analyticsData.photoUploadSuccess || 0
+      });
     } catch (error) {
       console.error('Failed to fetch analytics:', error);
+      // Set fallback data in case of error
+      setData({
+        totalSessions: 0,
+        averageSessionDuration: 0,
+        popularChallenges: [],
+        peakHours: [],
+        userRetentionRate: 0,
+        photoUploadSuccess: 0
+      });
       toast({
         title: "Chyba",
         description: "Nepodařilo se načíst analytická data",
@@ -113,12 +134,16 @@ export function BehaviorAnalytics() {
 
       <div className="space-y-2">
         <h5 className="text-sm font-medium">Nejpopulárnější výzvy</h5>
-        {data.popularChallenges.slice(0, 3).map((challenge, index) => (
-          <div key={challenge.id} className="flex justify-between items-center text-sm">
-            <span className="truncate">{challenge.title}</span>
-            <Badge variant="outline">{challenge.interactions}</Badge>
-          </div>
-        ))}
+        {data.popularChallenges && data.popularChallenges.length > 0 ? (
+          data.popularChallenges.slice(0, 3).map((challenge, index) => (
+            <div key={challenge.id} className="flex justify-between items-center text-sm">
+              <span className="truncate">{challenge.title}</span>
+              <Badge variant="outline">{challenge.interactions}</Badge>
+            </div>
+          ))
+        ) : (
+          <div className="text-sm text-muted-foreground">Žádné výzvy k zobrazení</div>
+        )}
       </div>
 
       <div className="space-y-2">
