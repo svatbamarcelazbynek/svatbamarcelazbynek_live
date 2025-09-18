@@ -369,38 +369,55 @@ app.use((req, res, next) => {
     process.exit(1);
   });
 
-  // Add fallback route for root path before Vite setup
-  app.get('/', (req, res) => {
-    if (process.env.NODE_ENV === "development") {
-      // In development, if Vite isn't ready yet, show loading page
+  // Setup Vite in development mode with both app and server
+  if (process.env.NODE_ENV === "development") {
+    // Add temporary fallback route that will be active until Vite is ready
+    let viteReady = false;
+    
+    app.use('*', (req, res, next) => {
+      // Skip API routes
+      if (req.originalUrl.startsWith('/api')) {
+        return next();
+      }
+      
+      // If Vite is ready, let it handle the request
+      if (viteReady) {
+        return next();
+      }
+      
+      // Show loading page while Vite is initializing
       res.send(`
         <!DOCTYPE html>
         <html>
           <head>
             <title>Loading...</title>
             <meta charset="utf-8">
+            <meta http-equiv="refresh" content="2">
           </head>
           <body>
             <div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: Arial, sans-serif;">
               <div style="text-align: center;">
                 <h1>🔄 Načítání aplikace...</h1>
                 <p>Prosím počkejte, aplikace se spouští...</p>
-                <script>
-                  setTimeout(() => window.location.reload(), 3000);
-                </script>
+                <div style="margin: 20px 0;">
+                  <div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; animation: spin 2s linear infinite; margin: 0 auto;"></div>
+                </div>
+                <style>
+                  @keyframes spin {
+                    0% { transform: rotate(0deg); }
+                    100% { transform: rotate(360deg); }
+                  }
+                </style>
               </div>
             </div>
           </body>
         </html>
       `);
-    } else {
-      res.status(503).send('Service temporarily unavailable');
-    }
-  });
+    });
 
-  // Setup Vite in development mode with both app and server
-  if (process.env.NODE_ENV === "development") {
     try {
+      console.log("🚀 Inicializace Vite dev serveru...");
+      
       // Use dynamic import with variable to prevent esbuild from processing
       const viteModule = "./vite";
       const { setupVite } = await import(viteModule);
@@ -416,10 +433,12 @@ app.use((req, res, next) => {
       // Restore original process.exit
       process.exit = originalExit;
       
-      console.log("✅ Vite dev server successfully mounted");
+      // Mark Vite as ready - this will allow requests to pass through to Vite
+      viteReady = true;
       
-      // Remove the fallback route now that Vite is ready
-      console.log("🔄 Removing fallback route, Vite is handling requests now");
+      console.log("✅ Vite dev server successfully mounted and ready");
+      console.log("🌐 Frontend je nyní dostupný na http://localhost:5000");
+      
     } catch (error: any) {
       console.error("❌ CRITICAL: Vite setup failed - frontend will not be served!");
       console.error("Full error:", error);
@@ -427,9 +446,9 @@ app.use((req, res, next) => {
       console.log("🔧 Aplikace bude dostupná pouze přes API endpointy");
       
       // Enhanced fallback when Vite completely fails
-      app.get('*', (req, res) => {
+      app.use('*', (req, res, next) => {
         if (req.path.startsWith('/api')) {
-          return; // Let API routes handle themselves
+          return next(); // Let API routes handle themselves
         }
         res.send(`
           <!DOCTYPE html>

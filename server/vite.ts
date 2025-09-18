@@ -68,8 +68,21 @@ export async function setupVite(app: Express, server: Server) {
           "index.html",
         );
 
-        // Check if template exists
-        if (!await fs.promises.access(clientTemplate).then(() => true).catch(() => false)) {
+        // Check if template exists with retry mechanism
+        let templateExists = false;
+        for (let i = 0; i < 3; i++) {
+          try {
+            await fs.promises.access(clientTemplate);
+            templateExists = true;
+            break;
+          } catch {
+            if (i < 2) {
+              await new Promise(resolve => setTimeout(resolve, 100));
+            }
+          }
+        }
+
+        if (!templateExists) {
           throw new Error(`Template not found: ${clientTemplate}`);
         }
 
@@ -79,21 +92,42 @@ export async function setupVite(app: Express, server: Server) {
           `src="/src/main.tsx"`,
           `src="/src/main.tsx?v=${nanoid()}"`,
         );
+        
+        // Transform with Vite and ensure it's ready
         const page = await vite.transformIndexHtml(url, template);
         res.status(200).set({ "Content-Type": "text/html" }).end(page);
       } catch (e) {
         console.error("🚨 Chyba při renderování stránky:", e);
         vite.ssrFixStacktrace(e as Error);
         
-        // Send a basic error page instead of crashing
+        // Send a more helpful error page with auto-refresh
         res.status(500).send(`
           <!DOCTYPE html>
           <html>
-            <head><title>Chyba serveru</title></head>
+            <head>
+              <title>Chyba serveru</title>
+              <meta charset="utf-8">
+              <meta http-equiv="refresh" content="3">
+            </head>
             <body>
-              <h1>Chyba při načítání stránky</h1>
-              <p>Zkuste obnovit stránku za chvíli.</p>
-              <button onclick="window.location.reload()">Obnovit</button>
+              <div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: Arial, sans-serif;">
+                <div style="text-align: center;">
+                  <h1>🔧 Inicializace...</h1>
+                  <p>Aplikace se spouští, počkejte prosím...</p>
+                  <div style="margin: 20px 0;">
+                    <div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; animation: spin 2s linear infinite; margin: 0 auto;"></div>
+                  </div>
+                  <button onclick="window.location.reload()" style="padding: 10px 20px; margin-top: 20px;">
+                    🔄 Obnovit nyní
+                  </button>
+                  <style>
+                    @keyframes spin {
+                      0% { transform: rotate(0deg); }
+                      100% { transform: rotate(360deg); }
+                    }
+                  </style>
+                </div>
+              </div>
             </body>
           </html>
         `);
