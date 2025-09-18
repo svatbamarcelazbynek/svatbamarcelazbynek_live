@@ -24,7 +24,7 @@ import { getAllMiniGames } from "./mini-games-storage";
 process.on('uncaughtException', async (error) => {
   console.error('🚨 Uncaught Exception:', error);
   console.log('🔧 Attempting to continue running...');
-  
+
   // Don't exit immediately, just log the error
   // The app should continue running
 });
@@ -32,7 +32,7 @@ process.on('uncaughtException', async (error) => {
 process.on('unhandledRejection', async (reason, promise) => {
   console.error('🚨 Unhandled Rejection at:', promise, 'reason:', reason);
   console.log('🔧 Attempting to continue running...');
-  
+
   // For database-related rejections, try to switch to fallback
   if (reason && typeof reason === 'object' && 'message' in reason) {
     const message = (reason as any).message;
@@ -76,10 +76,17 @@ app.use((req, res, next) => {
   }
 });
 
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ extended: false }));
+// Body parsing middleware
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Database initialization is handled in the main async function
+// Add request logging for debugging
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/')) {
+    console.log(`${req.method} ${req.path} - ${new Date().toISOString()}`);
+  }
+  next();
+});
 
 // Initialize admin user
 async function initializeAdminUser() {
@@ -179,7 +186,10 @@ app.use((req, res, next) => {
     process.exit(1);
   }
 
+  // Register all API routes
+  console.log("🔄 Registering API routes...");
   await registerRoutes(app);
+  console.log("✅ API routes registered successfully");
 
   // Enhanced database connection testing with fallback
   let dbConnected = false;
@@ -189,7 +199,7 @@ app.use((req, res, next) => {
       console.log(`🗄️  Databáze (${dbName}) je připravena`);
     } else {
       console.log("🗄️  Primární databáze nedostupná, zkouším záložní...");
-      
+
       // Try to switch to fallback database
       const fallbackSuccess = await switchToFallbackDatabase();
       if (fallbackSuccess) {
@@ -233,7 +243,7 @@ app.use((req, res, next) => {
       }
     }
   }
-  
+
   try {
     await initializeDefaultMiniGames();
     console.log("✅ Mini-hry inicializovány");
@@ -276,7 +286,7 @@ app.use((req, res, next) => {
       message,
       error: process.env.NODE_ENV === 'development' ? err.stack : undefined
     });
-    
+
     // Don't rethrow the error to prevent app crashes
     // Instead, just log it
     if (status >= 500) {
@@ -328,7 +338,7 @@ app.use((req, res, next) => {
   };
 
   let actualPort: number;
-  
+
   if (process.env.NODE_ENV === 'production') {
     // Production: strict port binding
     actualPort = basePort;
@@ -373,18 +383,18 @@ app.use((req, res, next) => {
   if (process.env.NODE_ENV === "development") {
     // Add temporary fallback route that will be active until Vite is ready
     let viteReady = false;
-    
+
     app.use('*', (req, res, next) => {
       // Skip API routes
       if (req.originalUrl.startsWith('/api')) {
         return next();
       }
-      
+
       // If Vite is ready, let it handle the request
       if (viteReady) {
         return next();
       }
-      
+
       // Show loading page while Vite is initializing
       res.send(`
         <!DOCTYPE html>
@@ -417,34 +427,34 @@ app.use((req, res, next) => {
 
     try {
       console.log("🚀 Inicializace Vite dev serveru...");
-      
+
       // Use dynamic import with variable to prevent esbuild from processing
       const viteModule = "./vite";
       const { setupVite } = await import(viteModule);
-      
+
       // Shield the process from Vite's process.exit during dev mounting
       const originalExit = (process.exit as any);
       (process.exit as any) = (code?: number) => {
         console.warn("🛡️ Suppressed process.exit from Vite logger, code:", code);
       };
-      
+
       await setupVite(app, server);
-      
+
       // Restore original process.exit
       process.exit = originalExit;
-      
+
       // Mark Vite as ready - this will allow requests to pass through to Vite
       viteReady = true;
-      
+
       console.log("✅ Vite dev server successfully mounted and ready");
       console.log(`🌐 Frontend je nyní dostupný na http://localhost:${actualPort}`);
-      
+
     } catch (error: any) {
       console.error("❌ CRITICAL: Vite setup failed - frontend will not be served!");
       console.error("Full error:", error);
       console.error("Stack trace:", error.stack);
       console.log("🔧 Aplikace bude dostupná pouze přes API endpointy");
-      
+
       // Enhanced fallback when Vite completely fails
       app.use('*', (req, res, next) => {
         if (req.path.startsWith('/api')) {
@@ -477,13 +487,13 @@ app.use((req, res, next) => {
 })().catch(async (error) => {
   console.error('🚨 Critical startup error:', error);
   console.log('🚫 Performing graceful shutdown...');
-  
+
   try {
     await gracefulDatabaseShutdown();
   } catch (shutdownError: any) {
     console.error('❌ Error during shutdown:', shutdownError.message);
   }
-  
+
   process.exit(1);
 });
 

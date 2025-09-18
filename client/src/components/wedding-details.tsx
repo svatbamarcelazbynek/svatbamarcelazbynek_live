@@ -12,9 +12,32 @@ export default function WeddingDetails() {
   const { toast } = useToast();
 
   // Fetch wedding details from API
-  const { data: weddingDetails, isLoading } = useQuery({
+  const { data: weddingDetails, isLoading, error } = useQuery({
     queryKey: ["/api/wedding-details"],
+    retry: 3,
+    retryDelay: 1000,
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
+
+  // Fallback data if API fails
+  const fallbackDetails = {
+    id: 'fallback',
+    weddingDate: new Date('2025-10-11T12:00:00Z'),
+    ceremonyTime: '12:00',
+    venue: 'Stará Pošta, Kovalovice 109',
+    venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
+    groomName: 'Zbyněk',
+    brideName: 'Marcela',
+    description: 'Srdečně Vás zveme na naši svatbu!',
+    mapyUrl: 'https://mapy.cz/s/2bCb8',
+    googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109',
+    dressCode: null,
+    specialInstructions: null,
+    contactEmail: 'marcelazbynek@gmail.com',
+    contactPhone: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  };
 
   if (isLoading) {
     return (
@@ -28,8 +51,11 @@ export default function WeddingDetails() {
     );
   }
 
-  // Show loading state if no data yet
-  if (!weddingDetails) {
+  // Use fallback data if API fails
+  const details = weddingDetails || fallbackDetails;
+
+  // Show loading state if no data yet and still loading
+  if (isLoading && !details) {
     return (
       <section id="ceremony" className="py-20 bg-gradient-to-br from-cream via-blush to-cream">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -40,8 +66,6 @@ export default function WeddingDetails() {
       </section>
     );
   }
-
-  const details = weddingDetails;
 
   const weddingDate = new Date(details.weddingDate);
   const formattedDate = format(weddingDate, 'EEEE, d. MMMM yyyy', { locale: cs });

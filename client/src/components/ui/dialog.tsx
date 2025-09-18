@@ -38,14 +38,14 @@ const DialogContent = React.forwardRef<
   // Check if children contains DialogDescription for accessibility
   const hasDialogDescription = React.Children.toArray(children).some(child => {
     if (!React.isValidElement(child)) return false;
-    
+
     // Direct type match
     if (child.type === DialogDescription) return true;
-    
+
     // Check displayName if available
     const childType = child.type as any;
     if (childType && childType.displayName === 'DialogDescription') return true;
-    
+
     // Check nested children (like in DialogHeader)
     if (child.props && child.props.children) {
       return React.Children.toArray(child.props.children).some(nestedChild => {
@@ -55,7 +55,7 @@ const DialogContent = React.forwardRef<
         return nestedType && nestedType.displayName === 'DialogDescription';
       });
     }
-    
+
     return false;
   });
 
