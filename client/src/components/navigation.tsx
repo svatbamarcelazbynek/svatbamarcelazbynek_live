@@ -298,7 +298,7 @@ export default function Navigation({}: NavigationProps = {}) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="lg:hidden p-2"
+                    className="md:hidden p-2"
                     data-testid="nav-mobile-trigger"
                   >
                     <Menu className="h-6 w-6" />
@@ -379,7 +379,7 @@ export default function Navigation({}: NavigationProps = {}) {
             </div>
 
             {/* Desktop Navigation */}
-            <div className="hidden lg:flex items-center space-x-1">
+            <div className="hidden md:flex items-center space-x-1">
               <NavigationMenu>
                 <NavigationMenuList>
                   {navigationItems.map(({ href, label, icon, exact }) => {
@@ -407,7 +407,7 @@ export default function Navigation({}: NavigationProps = {}) {
                       Detaily <Sparkles className="text-blush ml-1" size={14} />
                     </NavigationMenuTrigger>
                     <NavigationMenuContent>
-                      <ul className="grid gap-3 p-6 md:w-[400px] lg:w-[500px] lg:grid-cols-[.75fr_1fr]">
+                      <ul className="grid gap-3 p-6 w-[320px] md:w-[400px] lg:w-[500px] grid-cols-1 lg:grid-cols-[.75fr_1fr]">
                         <li className="row-span-4">
                           <NavigationMenuLink asChild>
                             <a
@@ -509,7 +509,7 @@ export default function Navigation({}: NavigationProps = {}) {
               <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
                 <div className="flex items-center justify-center">
                   {/* Mobile scrollable menu */}
-                  <div className="lg:hidden flex overflow-x-auto space-x-2 scrollbar-hide w-full">
+                  <div className="md:hidden flex overflow-x-auto space-x-2 scrollbar-hide w-full">
                     {detailSections.map((section) => {
                       const Icon = section.icon;
                       const isActive = activeDetailSection === section.id;
@@ -534,7 +534,7 @@ export default function Navigation({}: NavigationProps = {}) {
                   </div>
 
                   {/* Desktop centered menu */}
-                  <div className="hidden lg:flex items-center space-x-2">
+                  <div className="hidden md:flex items-center space-x-2">
                     {detailSections.map((section) => {
                       const Icon = section.icon;
                       const isActive = activeDetailSection === section.id;
