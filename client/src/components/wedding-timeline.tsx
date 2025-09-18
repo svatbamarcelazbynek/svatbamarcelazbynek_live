@@ -1,65 +1,32 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Clock, MapPin, Heart, Camera, Users, Music } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import GlassButton from "@/components/ui/glass-button";
+import { useQuery } from "@tanstack/react-query";
+import type { TimelineEvent } from "@shared/schema";
 
-interface TimelineEvent {
-  id: string;
-  time: string;
-  title: string;
-  description: string;
-  location?: string;
-  icon: any;
-  isActive?: boolean;
-  isCompleted?: boolean;
-}
-
-const timelineEvents: TimelineEvent[] = [
-  {
-    id: "arrival",
-    time: "11:30",
-    title: "Příchod hostů",
-    description: "Vítejte a připravte se na překrásný den",
-    location: "Hlavní vchod",
-    icon: Users,
-  },
-  {
-    id: "ceremony",
-    time: "12:00",
-    title: "Svatební obřad",
-    description: "Ano, řekněme si to navždy",
-    location: "Obřadní síň",
-    icon: Heart,
-  },
-  {
-    id: "photos",
-    time: "12:30",
-    title: "Focení",
-    description: "Zachyťme tyto krásné okamžiky",
-    location: "Zahrada",
-    icon: Camera,
-  },
-  {
-    id: "reception",
-    time: "14:00",
-    title: "Svatební hostina",
-    description: "Společné oslavy a občerstvení",
-    location: "Banketní sál",
-    icon: Users,
-  },
-  {
-    id: "party",
-    time: "18:00",
-    title: "Večerní oslava",
-    description: "Tanec, hudba a zábava do rána",
-    location: "Taneční sál",
-    icon: Music,
-  },
-];
+const iconMap = {
+  Clock,
+  Users,
+  Heart,
+  Camera,
+  Music,
+  MapPin,
+};
 
 export default function WeddingTimeline() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [currentEvent, setCurrentEvent] = useState<string | null>(null);
+
+  // Fetch timeline events from database
+  const { data: timelineEvents = [], isLoading, error } = useQuery<TimelineEvent[]>({
+    queryKey: ["/api/timeline-events"],
+  });
+
+  // Sort events by orderIndex to avoid mutating cached data
+  const sortedEvents = useMemo(() => {
+    return [...timelineEvents].sort((a, b) => a.orderIndex - b.orderIndex);
+  }, [timelineEvents]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -77,14 +44,14 @@ export default function WeddingTimeline() {
     if (weddingDate.toDateString() === now.toDateString()) {
       const currentTimeStr = now.toTimeString().substring(0, 5);
 
-      const activeEvent = timelineEvents.find((event, index) => {
-        const nextEvent = timelineEvents[index + 1];
+      const activeEvent = sortedEvents.find((event, index) => {
+        const nextEvent = sortedEvents[index + 1];
         return currentTimeStr >= event.time && (!nextEvent || currentTimeStr < nextEvent.time);
       });
 
       setCurrentEvent(activeEvent?.id || null);
     }
-  }, [currentTime]);
+  }, [currentTime, sortedEvents]);
 
   const isEventCompleted = (eventTime: string) => {
     const weddingDate = new Date('2025-10-11');
@@ -117,9 +84,24 @@ export default function WeddingTimeline() {
           </p>
         </div>
 
-        <div className="space-y-6">
-          {timelineEvents.map((event, index) => {
-            const Icon = event.icon;
+        {isLoading ? (
+          <div className="text-center py-8">
+            <div className="text-lg text-charcoal/70">Načítání harmonogramu...</div>
+          </div>
+        ) : error ? (
+          <div className="text-center py-8">
+            <div className="text-lg text-red-600">Chyba při načítání harmonogramu</div>
+            <div className="text-sm text-charcoal/60 mt-2">Zkuste obnovit stránku</div>
+          </div>
+        ) : sortedEvents.length === 0 ? (
+          <div className="text-center py-8">
+            <div className="text-lg text-charcoal/70">Žádné události v harmonogramu</div>
+            <div className="text-sm text-charcoal/60 mt-2">Harmonogram bude doplněn později</div>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {sortedEvents.map((event, index) => {
+              const Icon = iconMap[event.iconName as keyof typeof iconMap] || Clock;
             const isCompleted = isEventCompleted(event.time);
             const isActive = isEventActive(event.id);
 
@@ -135,7 +117,7 @@ export default function WeddingTimeline() {
                 }`}
               >
                 {/* Timeline line */}
-                {index < timelineEvents.length - 1 && (
+                {index < sortedEvents.length - 1 && (
                   <div className="absolute left-8 top-16 w-0.5 h-12 bg-gradient-to-b from-romantic/40 to-transparent" />
                 )}
 
@@ -198,7 +180,8 @@ export default function WeddingTimeline() {
               </div>
             );
           })}
-        </div>
+          </div>
+        )}
 
         {/* Live status */}
         <div className="mt-8 text-center">
