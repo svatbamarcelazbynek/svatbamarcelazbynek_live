@@ -56,31 +56,8 @@ export default function DetailsPage() {
               </div>
             </div>
 
-            <div className="space-y-6">
-              <div className="bg-white/20 backdrop-blur-md rounded-3xl p-8 shadow-xl border border-white/20">
-                <h3 className="font-display text-2xl font-bold text-charcoal mb-4">
-                  Program dne
-                </h3>
-                <div className="space-y-3">
-                  <div className="border-l-2 border-gold pl-4">
-                    <p className="font-semibold text-charcoal">14:00 - Svatební obřad</p>
-                    <p className="text-charcoal/70 text-sm">Oficiální část s výměnou snubních prstenů</p>
-                  </div>
-                  <div className="border-l-2 border-gold pl-4">
-                    <p className="font-semibold text-charcoal">15:00 - Fotografování</p>
-                    <p className="text-charcoal/70 text-sm">Společné foto s hosty a rodinné fotky</p>
-                  </div>
-                  <div className="border-l-2 border-gold pl-4">
-                    <p className="font-semibold text-charcoal">16:00 - Svatební hostina</p>
-                    <p className="text-charcoal/70 text-sm">Slavnostní oběd a přípitek</p>
-                  </div>
-                  <div className="border-l-2 border-gold pl-4">
-                    <p className="font-semibold text-charcoal">19:00 - Večerní oslava</p>
-                    <p className="text-charcoal/70 text-sm">Hudba, tanec a zábava do pozdních hodin</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Program dne byl odstraněn, protože bude načítán z databáze přes WeddingTimeline */}
+            
           </div>
         </div>
       </section>
