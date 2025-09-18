@@ -437,7 +437,7 @@ app.use((req, res, next) => {
       viteReady = true;
       
       console.log("✅ Vite dev server successfully mounted and ready");
-      console.log("🌐 Frontend je nyní dostupný na http://localhost:5000");
+      console.log(`🌐 Frontend je nyní dostupný na http://localhost:${actualPort}`);
       
     } catch (error: any) {
       console.error("❌ CRITICAL: Vite setup failed - frontend will not be served!");
