@@ -16,51 +16,8 @@ export default function DetailsPage() {
     <div className="min-h-screen bg-cream">
 
 
-      {/* Svatební obřad - hlavní sekce detaily */}
-      <section id="ceremony" className="pt-20"> {/* Added padding to account for sticky nav */}
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-          <div className="text-center mb-16">
-            <h2 className="font-display text-4xl md:text-5xl font-bold text-charcoal mb-4">
-              Svatební obřad <span className="heart-decoration">💒</span>
-            </h2>
-            <p className="text-lg text-charcoal/70 max-w-3xl mx-auto mb-8">
-              Srdečně vás zveme na naši svatbu, kde oslavíme začátek našeho společného života. 
-              Připojte se k nám v tento výjimečný den plný lásky, radosti a nezapomenutelných okamžiků.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
-            <div className="space-y-6">
-              <div className="bg-white/20 backdrop-blur-md rounded-3xl p-8 shadow-xl border border-white/20">
-                <h3 className="font-display text-2xl font-bold text-charcoal mb-4">
-                  Detaily obřadu
-                </h3>
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-3 h-3 bg-gold rounded-full"></div>
-                    <span className="text-charcoal"><strong>Datum:</strong> 11. října 2025</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-3 h-3 bg-gold rounded-full"></div>
-                    <span className="text-charcoal"><strong>Čas:</strong> 14:00</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-3 h-3 bg-gold rounded-full"></div>
-                    <span className="text-charcoal"><strong>Místo:</strong> Stará Pošta, Kovalovice</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-3 h-3 bg-gold rounded-full"></div>
-                    <span className="text-charcoal"><strong>Dress code:</strong> Elegantní</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Program dne byl odstraněn, protože bude načítán z databáze přes WeddingTimeline */}
-            
-          </div>
-        </div>
-      </section>
+      {/* Svatební obřad - načítá se z databáze */}
+      <WeddingDetails />
 
       {/* Our Story Section */}
       <section id="story">

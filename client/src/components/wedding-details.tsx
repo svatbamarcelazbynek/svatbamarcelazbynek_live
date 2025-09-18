@@ -28,17 +28,20 @@ export default function WeddingDetails() {
     );
   }
 
-  // Use fetched data or fallback to defaults
-  const details = weddingDetails || {
-    weddingDate: new Date('2025-10-11T12:00:00Z'),
-    ceremonyTime: '12:00',
-    venue: 'Stará Pošta, Kovalovice 109',
-    venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
-    groomName: 'Zbyněk',
-    brideName: 'Marcela',
-    mapyUrl: 'https://mapy.cz/s/2bCb8',
-    googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109'
-  };
+  // Show loading state if no data yet
+  if (!weddingDetails) {
+    return (
+      <section id="ceremony" className="py-20 bg-gradient-to-br from-cream via-blush to-cream">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center py-20">
+            <div className="text-lg text-charcoal/70">Načítání svatebních detailů...</div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const details = weddingDetails;
 
   const weddingDate = new Date(details.weddingDate);
   const formattedDate = format(weddingDate, 'EEEE, d. MMMM yyyy', { locale: cs });
