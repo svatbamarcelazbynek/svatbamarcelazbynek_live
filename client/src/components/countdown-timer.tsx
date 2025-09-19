@@ -24,7 +24,7 @@ const AnimatedDigit = ({
 }) => {
   const prevValueRef = useRef(value);
   const [isFlipping, setIsFlipping] = useState(false);
-  
+
   useEffect(() => {
     if (prevValueRef.current !== value) {
       setIsFlipping(true);
@@ -69,7 +69,7 @@ const AnimatedDigit = ({
             transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
           />
         )}
-        
+
         <div className="relative">
           <AnimatePresence mode="wait">
             <motion.div
@@ -83,7 +83,7 @@ const AnimatedDigit = ({
               {value.toString().padStart(2, '0')}
             </motion.div>
           </AnimatePresence>
-          
+
           <motion.div 
             className="text-charcoal/70 font-medium mt-2"
             animate={{ 
@@ -120,7 +120,7 @@ const AnimatedCalendarButton = ({ onClick }: { onClick: () => void }) => {
         whileHover={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.3 }}
       />
-      
+
       <motion.div
         className="relative flex items-center"
         animate={{ x: [0, 2, 0] }}
@@ -159,7 +159,7 @@ export default function CountdownTimer() {
   }, []);
 
   const openGoogleCalendar = () => {
-    const url = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Svatba+Marcela+a+Zbyn%C4%9Bk&dates=20251011T120000Z/20251011T160000Z&details=Svatba+ve+Star%C3%A1+Po%C5%A1ta,+Kovalovice+109&location=Kovalovice+109,+%C4%8Cesk%C3%A1+republika";
+    const url = createGoogleCalendarUrl();
     window.open(url, '_blank');
   };
 
@@ -210,7 +210,7 @@ export default function CountdownTimer() {
             Každý den nás přibližuje k našemu velkému dni
           </motion.p>
         </motion.div>
-        
+
         <motion.div 
           className="bg-gradient-to-r from-blush to-cream rounded-3xl p-8 md:p-12 shadow-2xl max-w-4xl mx-auto relative overflow-hidden"
           initial={{ opacity: 0, scale: 0.9 }}
@@ -246,7 +246,7 @@ export default function CountdownTimer() {
               ))}
             </div>
           )}
-          
+
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 relative">
             <AnimatedDigit 
               value={countdown.days} 
@@ -273,7 +273,7 @@ export default function CountdownTimer() {
               isUrgent={isVeryUrgent && countdown.days === 0 && countdown.hours === 0 && countdown.minutes <= 10}
             />
           </div>
-          
+
           <motion.div 
             className="text-center mt-8"
             initial={{ opacity: 0, y: 20 }}
