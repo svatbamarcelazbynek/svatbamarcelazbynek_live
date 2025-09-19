@@ -25,7 +25,7 @@ export default function HeroSection() {
           <img 
             src={familyPhoto} 
             alt="Marcela a Zbyněk - rodinná fotka" 
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover object-top"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-cream/30" />
         </div>
