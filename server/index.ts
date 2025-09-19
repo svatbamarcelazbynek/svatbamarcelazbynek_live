@@ -111,8 +111,8 @@ async function initializeAdminUser() {
 
 // Security headers middleware
 app.use((req, res, next) => {
-  // Force HTTPS in production
-  if (process.env.NODE_ENV === 'production' && req.header('x-forwarded-proto') !== 'https') {
+  // Force HTTPS in production (exempt health checks)
+  if (process.env.NODE_ENV === 'production' && req.path !== '/health' && req.header('x-forwarded-proto') !== 'https') {
     return res.redirect(`https://${req.header('host')}${req.url}`);
   }
 
@@ -176,6 +176,16 @@ app.use((req, res, next) => {
   });
 
   next();
+});
+
+// Health check endpoint for deployment monitoring
+app.get('/health', (req, res) => {
+  res.status(200).json({ 
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    env: process.env.NODE_ENV || 'development'
+  });
 });
 
 (async () => {
@@ -300,70 +310,48 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
+  // Port configuration - simple for production, flexible for development
   const basePort = Number(process.env.PORT || 5000);
-  const host = process.env.NODE_ENV === 'production' ? '0.0.0.0' : '0.0.0.0';
-
-  // Development: try ports if 5000 is busy. Production: strict to PORT
-  const findAvailablePort = (startPort: number, maxAttempts: number = 5): Promise<number> => {
-    return new Promise((resolve, reject) => {
-      let currentPort = startPort;
-      let attempts = 0;
-
-      const tryPort = () => {
-        if (attempts >= maxAttempts) {
-          reject(new Error(`Unable to find available port after ${maxAttempts} attempts starting from ${startPort}`));
-          return;
-        }
-
-        const testServer = app.listen(currentPort, host, () => {
-          testServer.close(() => {
-            resolve(currentPort);
+  const host = '0.0.0.0';
+  
+  let port = basePort;
+  
+  // In development, try alternative ports if base port is in use
+  if (process.env.NODE_ENV === 'development') {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        const testPort = basePort + attempt;
+        await new Promise<void>((resolve, reject) => {
+          const testServer = app.listen(testPort, host, () => {
+            testServer.close(() => {
+              port = testPort;
+              resolve();
+            });
           });
+          testServer.on('error', reject);
         });
-
-        testServer.on('error', (error: any) => {
-          if (error.code === 'EADDRINUSE') {
-            console.log(`🔍 Port ${currentPort} is in use, trying port ${currentPort + 1}...`);
-            currentPort++;
-            attempts++;
-            tryPort();
-          } else {
-            reject(error);
-          }
-        });
-      };
-
-      tryPort();
-    });
-  };
-
-  let actualPort: number;
-
-  if (process.env.NODE_ENV === 'production') {
-    // Production: strict port binding
-    actualPort = basePort;
-  } else {
-    // Development: find available port
-    try {
-      actualPort = await findAvailablePort(basePort);
-      if (actualPort !== basePort) {
-        console.log(`⚠️  Port ${basePort} was unavailable, using port ${actualPort} instead`);
+        break;
+      } catch (error: any) {
+        if (error.code === 'EADDRINUSE' && attempt < 4) {
+          continue;
+        } else if (attempt === 4) {
+          console.error('❌ Unable to find available port after 5 attempts');
+          process.exit(1);
+        } else {
+          throw error;
+        }
       }
-    } catch (error: any) {
-      console.error(`❌ Failed to find available port: ${error.message}`);
-      await gracefulDatabaseShutdown();
-      process.exit(1);
     }
   }
 
-  const server = app.listen(actualPort, host, (error?: Error) => {
+  const server = app.listen(port, host, (error?: Error) => {
     if (error) {
-      console.error(`❌ Failed to start server on port ${actualPort}:`, error.message);
+      console.error(`❌ Failed to start server on port ${port}:`, error.message);
       process.exit(1);
     }
-    console.log(`✅ Server running on http://${host}:${actualPort}`);
+    console.log(`✅ Server running on http://${host}:${port}`);
     if (process.env.NODE_ENV === 'development') {
-      console.log(`🌐 Access your application at: http://localhost:${actualPort}`);
+      console.log(`🌐 Access your application at: http://localhost:${port}`);
     }
   });
 
@@ -379,109 +367,17 @@ app.use((req, res, next) => {
     process.exit(1);
   });
 
-  // Setup Vite in development mode with both app and server
+  // Simple Vite setup for development only
   if (process.env.NODE_ENV === "development") {
-    // Add temporary fallback route that will be active until Vite is ready
-    let viteReady = false;
-
-    app.use('*', (req, res, next) => {
-      // Skip API routes
-      if (req.originalUrl.startsWith('/api')) {
-        return next();
-      }
-
-      // If Vite is ready, let it handle the request
-      if (viteReady) {
-        return next();
-      }
-
-      // Show loading page while Vite is initializing
-      res.send(`
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>Loading...</title>
-            <meta charset="utf-8">
-            <meta http-equiv="refresh" content="2">
-          </head>
-          <body>
-            <div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: Arial, sans-serif;">
-              <div style="text-align: center;">
-                <h1>🔄 Načítání aplikace...</h1>
-                <p>Prosím počkejte, aplikace se spouští...</p>
-                <div style="margin: 20px 0;">
-                  <div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; animation: spin 2s linear infinite; margin: 0 auto;"></div>
-                </div>
-                <style>
-                  @keyframes spin {
-                    0% { transform: rotate(0deg); }
-                    100% { transform: rotate(360deg); }
-                  }
-                </style>
-              </div>
-            </div>
-          </body>
-        </html>
-      `);
-    });
-
     try {
-      console.log("🚀 Inicializace Vite dev serveru...");
-
-      // Use dynamic import with variable to prevent esbuild from processing
-      const viteModule = "./vite";
-      const { setupVite } = await import(viteModule);
-
-      // Shield the process from Vite's process.exit during dev mounting
-      const originalExit = (process.exit as any);
-      (process.exit as any) = (code?: number) => {
-        console.warn("🛡️ Suppressed process.exit from Vite logger, code:", code);
-      };
-
+      console.log("🚀 Setting up Vite dev server...");
+      const { setupVite } = await import("./vite");
       await setupVite(app, server);
-
-      // Restore original process.exit
-      process.exit = originalExit;
-
-      // Mark Vite as ready - this will allow requests to pass through to Vite
-      viteReady = true;
-
-      console.log("✅ Vite dev server successfully mounted and ready");
-      console.log(`🌐 Frontend je nyní dostupný na http://localhost:${actualPort}`);
-
+      console.log("✅ Vite dev server ready");
+      console.log(`🌐 Frontend available at http://localhost:${port}`);
     } catch (error: any) {
-      console.error("❌ CRITICAL: Vite setup failed - frontend will not be served!");
-      console.error("Full error:", error);
-      console.error("Stack trace:", error.stack);
-      console.log("🔧 Aplikace bude dostupná pouze přes API endpointy");
-
-      // Enhanced fallback when Vite completely fails
-      app.use('*', (req, res, next) => {
-        if (req.path.startsWith('/api')) {
-          return next(); // Let API routes handle themselves
-        }
-        res.send(`
-          <!DOCTYPE html>
-          <html>
-            <head>
-              <title>Chyba při načítání</title>
-              <meta charset="utf-8">
-            </head>
-            <body>
-              <div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: Arial, sans-serif;">
-                <div style="text-align: center; max-width: 500px;">
-                  <h1>⚠️ Chyba při spouštění</h1>
-                  <p>Frontend se nepodařilo správně načíst.</p>
-                  <p>Zkuste obnovit stránku za chvíli.</p>
-                  <button onclick="window.location.reload()" style="padding: 10px 20px; margin-top: 20px;">
-                    🔄 Obnovit stránku
-                  </button>
-                </div>
-              </div>
-            </body>
-          </html>
-        `);
-      });
+      console.error("❌ Vite setup failed:", error.message);
+      console.log("🔧 API endpoints still available");
     }
   }
 })().catch(async (error) => {
