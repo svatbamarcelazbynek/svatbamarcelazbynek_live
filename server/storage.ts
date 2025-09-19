@@ -2880,7 +2880,7 @@ export class DatabaseStorage implements IStorage {
           updatedAt: new Date()
         };
       }
-      
+
       const result = await db.select().from(weddingDetails).limit(1);
       if (result.length === 0) {
         // Create default wedding details if none exist
@@ -2896,18 +2896,18 @@ export class DatabaseStorage implements IStorage {
           googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109',
           contactEmail: 'marcelazbynek@gmail.com'
         };
-        
+
         const [created] = await db.insert(weddingDetails).values(defaultDetails).returning();
         return created;
       }
-      
+
       return result[0];
     } catch (error) {
       console.error("Failed to get wedding details:", error);
       // Return default data as fallback
       return {
         id: 'fallback',
-        weddingDate: new Date('2025-10-11T12:00:00Z'),
+        weddingDate: new Date('2025-1025-10-11T12:00:00Z'),
         ceremonyTime: '12:00',
         venue: 'Stará Pošta, Kovalovice 109',
         venueAddress: 'Kovalovice 109, 664 07 Kovalovice',

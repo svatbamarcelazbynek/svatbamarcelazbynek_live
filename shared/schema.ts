@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, index, json, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import * as crypto from "crypto";
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -221,12 +222,28 @@ export const userBehaviorLogs = pgTable("user_behavior_logs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const userAchievements = pgTable("user_achievements", {
-  id: text("id").primaryKey(),
-  userId: text("user_id").notNull(),
-  achievementId: text("achievement_id").notNull(),
-  unlockedAt: timestamp("unlocked_at").defaultNow().notNull(),
-  progress: integer("progress").default(0),
+// Achievements tables
+export const achievements = pgTable('achievements', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  icon: text('icon').notNull(),
+  type: text('type').notNull(),
+  requirementAction: text('requirement_action').notNull(),
+  requirementCount: integer('requirement_count').notNull(),
+  requirementTimeframe: integer('requirement_timeframe'),
+  points: integer('points').notNull(),
+  rarity: text('rarity').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const userAchievements = pgTable('user_achievements', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text('user_id').notNull(),
+  achievementId: text('achievement_id').notNull(),
+  unlockedAt: timestamp('unlocked_at').notNull().defaultNow(),
+  progress: integer('progress').notNull().default(0),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
 export const userStreaks = pgTable("user_streaks", {
@@ -450,3 +467,5 @@ export type MenuItem = typeof menuItems.$inferSelect;
 export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
 export type MusicSection = typeof musicSections.$inferSelect;
 export type InsertMusicSection = z.infer<typeof insertMusicSectionSchema>;
+export type Achievement = typeof achievements.$inferSelect;
+export type UserAchievement = typeof userAchievements.$inferSelect;

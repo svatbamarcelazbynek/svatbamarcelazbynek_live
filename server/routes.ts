@@ -486,7 +486,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
 
       const { levelSystem } = await import("./level-system");
-      
+
       // Get user by email first to get the correct ID
       const user = await storage.getAuthUserByEmail(userEmail);
       if (!user) {
@@ -1228,7 +1228,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
-  
+
 
   app.post("/api/admin/story-milestones", requireAdmin, async (req: AuthRequest, res) => {
     try {
@@ -2195,9 +2195,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
 
       if (error instanceof Error) {
-        return res.status(500).json({ 
-          message: "Chyba při vytváření události harmonogramu", 
-          error: error.message 
+        return res.status(500).json({
+          message: "Chyba při vytváření události harmonogramu",
+          error: error.message
         });
       }
 
@@ -2237,7 +2237,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.log("📋 Getting wedding details...");
       const details = await storage.getWeddingDetails();
       console.log("📋 Wedding details result:", details);
-      
+
       if (details) {
         res.json(details);
       } else {

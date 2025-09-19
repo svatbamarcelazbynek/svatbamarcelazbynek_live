@@ -1,13 +1,24 @@
 import { db } from "./db";
+import { initMiniGames } from "./init-mini-games";
+import { initChallenges } from "./init-challenges";
+import { initAchievements } from "./init-achievements";
 
 export async function initializeDatabase() {
   try {
     console.log("🔄 Initializing database...");
 
-    // Database initialization is handled by db.ts
-    // This function is kept for compatibility but the actual initialization
-    // happens in the database connection setup
-    
+    // Initialize mini-games
+    console.log("🎮 Initializing mini-games...");
+    await initMiniGames();
+
+    // Initialize challenges
+    console.log("🎯 Initializing challenges...");
+    await initChallenges();
+
+    // Initialize achievements
+    console.log("🏆 Initializing achievements...");
+    await initAchievements();
+
     console.log("✅ Database initialization completed successfully");
 
     return true;
