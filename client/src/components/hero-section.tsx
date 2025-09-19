@@ -19,8 +19,20 @@ export default function HeroSection() {
         <div className="absolute inset-0 bg-gradient-to-b from-cream/60 via-blush/40 to-romantic/20" />
       </div>
 
+      {/* Family photo in header area */}
+      <div className="relative z-[1] w-full">
+        <div className="w-full h-64 md:h-80 lg:h-96 overflow-hidden">
+          <img 
+            src={familyPhoto} 
+            alt="Marcela a Zbyněk - rodinná fotka" 
+            className="w-full h-full object-cover object-top"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-cream/30" />
+        </div>
+      </div>
+
       {/* Hero content section */}
-      <section className="relative z-[1] min-h-screen flex items-center justify-center pt-4">
+      <section className="relative z-[1] min-h-screen flex items-center justify-center pt-4 -mt-32 md:-mt-40 lg:-mt-48">
         {/* Floating hearts decoration */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-1/4 left-1/4 text-romantic text-2xl animate-float opacity-30">❤️</div>
