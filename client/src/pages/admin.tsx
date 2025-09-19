@@ -153,7 +153,15 @@ function AdminPageContent() {
   // Fetch wedding details
   const { data: weddingDetails, isLoading: weddingDetailsLoading } = useQuery({
     queryKey: ["/api/wedding-details"],
+    queryFn: () => fetch("/api/wedding-details").then(res => {
+      if (!res.ok) {
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+      return res.json();
+    }),
     refetchOnWindowFocus: true,
+    retry: 3,
+    retryDelay: 1000,
   }) as { data: any | undefined; isLoading: boolean };
 
   // Form setup
@@ -208,25 +216,32 @@ function AdminPageContent() {
 
   // Set form values when wedding details are loaded
   useEffect(() => {
-    if (weddingDetails) {
-      const weddingDate = new Date(weddingDetails.weddingDate);
-      weddingForm.reset({
-        weddingDate: weddingDate.toISOString().split('T')[0],
-        ceremonyTime: weddingDetails.ceremonyTime || "12:00",
-        venue: weddingDetails.venue || "",
-        venueAddress: weddingDetails.venueAddress || "",
-        groomName: weddingDetails.groomName || "",
-        brideName: weddingDetails.brideName || "",
-        description: weddingDetails.description || "",
-        mapyUrl: weddingDetails.mapyUrl || "",
-        googleMapsUrl: weddingDetails.googleMapsUrl || "",
-        dressCode: weddingDetails.dressCode || "",
-        specialInstructions: weddingDetails.specialInstructions || "",
-        contactEmail: weddingDetails.contactEmail || "",
-        contactPhone: weddingDetails.contactPhone || "",
-      });
+    if (weddingDetails && !weddingDetailsLoading) {
+      try {
+        const weddingDate = new Date(weddingDetails.weddingDate);
+        const formData = {
+          weddingDate: isNaN(weddingDate.getTime()) ? "2025-10-11" : weddingDate.toISOString().split('T')[0],
+          ceremonyTime: weddingDetails.ceremonyTime || "12:00",
+          venue: weddingDetails.venue || "",
+          venueAddress: weddingDetails.venueAddress || "",
+          groomName: weddingDetails.groomName || "",
+          brideName: weddingDetails.brideName || "",
+          description: weddingDetails.description || "",
+          mapyUrl: weddingDetails.mapyUrl || "",
+          googleMapsUrl: weddingDetails.googleMapsUrl || "",
+          dressCode: weddingDetails.dressCode || "",
+          specialInstructions: weddingDetails.specialInstructions || "",
+          contactEmail: weddingDetails.contactEmail || "",
+          contactPhone: weddingDetails.contactPhone || "",
+        };
+        
+        weddingForm.reset(formData);
+        console.log("Wedding form reset with data:", formData);
+      } catch (error) {
+        console.error("Error resetting wedding form:", error);
+      }
     }
-  }, [weddingDetails, weddingForm]);
+  }, [weddingDetails, weddingDetailsLoading, weddingForm]);
 
   // Mutations
   const createChallengeMutation = useMutation({

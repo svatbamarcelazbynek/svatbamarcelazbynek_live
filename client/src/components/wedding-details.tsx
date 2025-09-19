@@ -14,6 +14,7 @@ export default function WeddingDetails() {
   // Fetch wedding details from API
   const { data: weddingDetails, isLoading, error } = useQuery({
     queryKey: ["/api/wedding-details"],
+    queryFn: () => fetch("/api/wedding-details").then(res => res.json()),
     retry: 3,
     retryDelay: 1000,
     staleTime: 5 * 60 * 1000, // 5 minutes
