@@ -158,10 +158,7 @@ export default function CountdownTimer() {
     return () => clearInterval(interval);
   }, []);
 
-  const openGoogleCalendar = () => {
-    const url = createGoogleCalendarUrl();
-    window.open(url, '_blank');
-  };
+  
 
   // Determine urgency for special effects
   const isVeryUrgent = countdown.days <= 7;
@@ -274,14 +271,7 @@ export default function CountdownTimer() {
             />
           </div>
 
-          <motion.div 
-            className="text-center mt-8"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.8 }}
-          >
-            <AnimatedCalendarButton onClick={openGoogleCalendar} />
-          </motion.div>
+          
         </motion.div>
       </div>
     </section>
