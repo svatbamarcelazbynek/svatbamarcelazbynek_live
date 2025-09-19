@@ -371,10 +371,19 @@ app.get('/health', (req, res) => {
   if (process.env.NODE_ENV === "development") {
     try {
       console.log("🚀 Setting up Vite dev server...");
-      const { setupVite } = await import("./vite");
-      await setupVite(app, server);
-      console.log("✅ Vite dev server ready");
-      console.log(`🌐 Frontend available at http://localhost:${port}`);
+      // Use dynamic import with proper error handling to prevent bundling in production
+      const viteModule = await import("./vite").catch(() => {
+        console.warn("⚠️ Vite module not available in production build");
+        return null;
+      });
+      
+      if (viteModule && viteModule.setupVite) {
+        await viteModule.setupVite(app, server);
+        console.log("✅ Vite dev server ready");
+        console.log(`🌐 Frontend available at http://localhost:${port}`);
+      } else {
+        console.log("⚠️ Vite setup skipped - module not available");
+      }
     } catch (error: any) {
       console.error("❌ Vite setup failed:", error.message);
       console.log("🔧 API endpoints still available");
