@@ -15,6 +15,20 @@
       "when": 1756326829333,
       "tag": "0001_bent_screwball",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1758305135776,
+      "tag": "0002_many_human_fly",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1758305174817,
+      "tag": "0003_yellow_big_bertha",
+      "breakpoints": true
     }
   ]
 }
