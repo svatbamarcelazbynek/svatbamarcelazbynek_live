@@ -29,7 +29,10 @@ try {
       '../vite.config',
       '../vite.config.ts',
       './vite',
-      './vite.ts'
+      './vite.ts',
+      // Additional Vite related externals to prevent bundling issues
+      'vite/dist/node',
+      '@vite/client'
     ],
     // Conditionally exclude development-only modules
     plugins: [
@@ -42,6 +45,12 @@ try {
             return { path: args.path, external: true };
           });
           
+          // Handle any vite-related imports more broadly
+          build.onResolve({ filter: /^vite\// }, (args) => {
+            console.log(`📤 Externalizing vite subpath: ${args.path}`);
+            return { path: args.path, external: true };
+          });
+          
           build.onResolve({ filter: /vite\.ts$/ }, (args) => {
             console.log(`📤 Externalizing vite.ts file: ${args.path}`);
             return { path: args.path, external: true };
@@ -49,6 +58,12 @@ try {
           
           build.onResolve({ filter: /vite\.config/ }, (args) => {
             console.log(`📤 Externalizing vite.config: ${args.path}`);
+            return { path: args.path, external: true };
+          });
+          
+          // Handle the specific import path from server/index.ts
+          build.onResolve({ filter: /\.\/vite$/ }, (args) => {
+            console.log(`📤 Externalizing ./vite import: ${args.path}`);
             return { path: args.path, external: true };
           });
 
