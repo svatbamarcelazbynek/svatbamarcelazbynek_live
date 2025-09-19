@@ -371,8 +371,8 @@ app.get('/health', (req, res) => {
   if (process.env.NODE_ENV === "development") {
     try {
       console.log("🚀 Setting up Vite dev server...");
-      // Use dynamic import with proper error handling to prevent bundling in production
-      const viteModule = await import("./vite").catch(() => {
+      // Use eval-based dynamic import to prevent static analysis from following the path
+      const viteModule = await (0, eval)("import('./vite')").catch(() => {
         console.warn("⚠️ Vite module not available in production build");
         return null;
       });
