@@ -2859,12 +2859,70 @@ export class DatabaseStorage implements IStorage {
   // Wedding Details operations
   async getWeddingDetails(): Promise<WeddingDetails | null> {
     try {
-      if (!db) throw new Error("Database not available");
+      if (!db) {
+        // Return default data when database is not available
+        return {
+          id: 'default',
+          weddingDate: new Date('2025-10-11T12:00:00Z'),
+          ceremonyTime: '12:00',
+          venue: 'Stará Pošta, Kovalovice 109',
+          venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
+          groomName: 'Zbyněk',
+          brideName: 'Marcela',
+          description: 'Srdečně Vás zveme na naši svatbu!',
+          mapyUrl: 'https://mapy.cz/s/2bCb8',
+          googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109',
+          dressCode: null,
+          specialInstructions: null,
+          contactEmail: null,
+          contactPhone: null,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        };
+      }
+      
       const result = await db.select().from(weddingDetails).limit(1);
-      return result[0] || null;
+      if (result.length === 0) {
+        // Create default wedding details if none exist
+        const defaultDetails = {
+          weddingDate: new Date('2025-10-11T12:00:00Z'),
+          ceremonyTime: '12:00',
+          venue: 'Stará Pošta, Kovalovice 109',
+          venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
+          groomName: 'Zbyněk',
+          brideName: 'Marcela',
+          description: 'Srdečně Vás zveme na naši svatbu!',
+          mapyUrl: 'https://mapy.cz/s/2bCb8',
+          googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109',
+          contactEmail: 'marcelazbynek@gmail.com'
+        };
+        
+        const [created] = await db.insert(weddingDetails).values(defaultDetails).returning();
+        return created;
+      }
+      
+      return result[0];
     } catch (error) {
       console.error("Failed to get wedding details:", error);
-      return null;
+      // Return default data as fallback
+      return {
+        id: 'fallback',
+        weddingDate: new Date('2025-10-11T12:00:00Z'),
+        ceremonyTime: '12:00',
+        venue: 'Stará Pošta, Kovalovice 109',
+        venueAddress: 'Kovalovice 109, 664 07 Kovalovice',
+        groomName: 'Zbyněk',
+        brideName: 'Marcela',
+        description: 'Srdečně Vás zveme na naši svatbu!',
+        mapyUrl: 'https://mapy.cz/s/2bCb8',
+        googleMapsUrl: 'https://maps.google.com/?q=Kovalovice+109',
+        dressCode: null,
+        specialInstructions: null,
+        contactEmail: null,
+        contactPhone: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      };
     }
   }
 
