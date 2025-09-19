@@ -2503,6 +2503,62 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Music Requests API endpoints
+  app.get("/api/music-requests", async (req, res) => {
+    try {
+      const requests = await storage.getMusicRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Failed to get music requests:", error);
+      res.status(500).json({ message: "Chyba při načítání hudebních přání" });
+    }
+  });
+
+  app.post("/api/music-requests", async (req, res) => {
+    try {
+      const result = insertMusicRequestSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({
+          message: "Neplatné údaje",
+          errors: result.error.errors
+        });
+      }
+
+      const request = await storage.createMusicRequest(result.data);
+      res.json(request);
+    } catch (error) {
+      console.error("Failed to create music request:", error);
+      res.status(500).json({ message: "Chyba při ukládání hudebního přání" });
+    }
+  });
+
+  app.put("/api/admin/music-requests/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const request = await storage.updateMusicRequest(id, req.body);
+      res.json(request);
+    } catch (error) {
+      console.error("Failed to update music request:", error);
+      res.status(500).json({ message: "Chyba při aktualizaci hudebního přání" });
+    }
+  });
+
+  app.delete("/api/admin/music-requests/:id", requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteMusicRequest(id);
+      if (success) {
+        res.json({ message: "Hudební přání bylo smazáno" });
+      } else {
+        res.status(404).json({ message: "Hudební přání nebylo nalezeno" });
+      }
+    } catch (error) {
+      console.error("Failed to delete music request:", error);
+      res.status(500).json({ message: "Chyba při mazání hudebního přání" });
+    }
+  });
+
+
   // Routes file should only register routes, not create servers
   return;
 }
