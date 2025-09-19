@@ -21,7 +21,7 @@ export default function HeroSection() {
 
       {/* Family photo in header area */}
       <div className="relative z-[1] w-full">
-        <div className="w-full h-80 md:h-96 lg:h-[32rem] overflow-hidden">
+        <div className="w-full h-96 md:h-[30rem] lg:h-[42rem] overflow-hidden">
           <img 
             src={familyPhoto} 
             alt="Marcela a Zbyněk - rodinná fotka" 
@@ -32,7 +32,7 @@ export default function HeroSection() {
       </div>
 
       {/* Hero content section */}
-      <section className="relative z-[1] min-h-screen flex items-center justify-center pt-4 -mt-40 md:-mt-48 lg:-mt-64">
+      <section className="relative z-[1] min-h-screen flex items-center justify-center pt-4 -mt-48 md:-mt-60 lg:-mt-80">
         {/* Floating hearts decoration */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-1/4 left-1/4 text-romantic text-2xl animate-float opacity-30">❤️</div>
