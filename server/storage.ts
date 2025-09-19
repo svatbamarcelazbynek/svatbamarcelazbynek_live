@@ -44,15 +44,24 @@ import {
   type TimelineEvent,
   type InsertTimelineEvent,
   menuItems,
+  insertMenuItemSchema,
+  selectMenuItemSchema,
   type MenuItem,
   type InsertMenuItem,
   // Assuming userAchievements, userStreaks, userLevels are also defined in schema
   userAchievements,
   userStreaks,
   userLevels,
+  // Music schema types
+  musicSections,
+  musicRequests,
+  type MusicSection,
+  type InsertMusicSection,
+  type MusicRequest,
+  type InsertMusicRequest,
 } from "../shared/schema";
 import { db, dbName } from "./db";
-import { eq, and, desc, sql, asc } from "drizzle-orm";
+import { eq, and, desc, sql, gt, lt, gte, lte, ne } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
@@ -191,10 +200,16 @@ export interface IStorage {
   deleteMenuItem(id: string): Promise<boolean>;
 
   // Music Sections
-  getMusicSections(): Promise<any[]>;
-  createMusicSection(section: any): Promise<any>;
-  updateMusicSection(id: string, section: any): Promise<any>;
+  getMusicSections(): Promise<MusicSection[]>;
+  createMusicSection(section: InsertMusicSection): Promise<MusicSection>;
+  updateMusicSection(id: string, section: Partial<InsertMusicSection>): Promise<MusicSection>;
   deleteMusicSection(id: string): Promise<boolean>;
+
+  // Music Requests
+  getMusicRequests(): Promise<MusicRequest[]>;
+  createMusicRequest(request: InsertMusicRequest): Promise<MusicRequest>;
+  updateMusicRequest(id: string, request: Partial<InsertMusicRequest>): Promise<MusicRequest>;
+  deleteMusicRequest(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -211,7 +226,8 @@ export class MemStorage implements IStorage {
   private timelineEvents: Map<string, TimelineEvent>;
   private storyMilestones: Map<string, StoryMilestone>;
   private menuItems: Map<string, MenuItem>;
-  private musicSections: Map<string, any>;
+  private musicSections: Map<string, MusicSection>;
+  private musicRequests: Map<string, MusicRequest>;
 
   // Gamification data in memory
   private userAchievements: Map<string, any>;
@@ -232,6 +248,7 @@ export class MemStorage implements IStorage {
     this.storyMilestones = new Map();
     this.menuItems = new Map();
     this.musicSections = new Map();
+    this.musicRequests = new Map();
 
     // Initialize gamification maps
     this.userAchievements = new Map();
@@ -1623,13 +1640,13 @@ export class MemStorage implements IStorage {
   }
 
   // Music Sections
-  async getMusicSections(): Promise<any[]> {
+  async getMusicSections(): Promise<MusicSection[]> {
     return Array.from(this.musicSections.values());
   }
 
-  async createMusicSection(section: any): Promise<any> {
+  async createMusicSection(section: InsertMusicSection): Promise<MusicSection> {
     const id = randomUUID();
-    const musicSection = {
+    const musicSection: MusicSection = {
       id,
       ...section,
       createdAt: new Date(),
@@ -1639,10 +1656,10 @@ export class MemStorage implements IStorage {
     return musicSection;
   }
 
-  async updateMusicSection(id: string, section: any): Promise<any> {
+  async updateMusicSection(id: string, section: Partial<InsertMusicSection>): Promise<MusicSection> {
     const existingSection = this.musicSections.get(id);
     if (existingSection) {
-      const updatedSection = {
+      const updatedSection: MusicSection = {
         ...existingSection,
         ...section,
         updatedAt: new Date(),
@@ -1655,6 +1672,41 @@ export class MemStorage implements IStorage {
 
   async deleteMusicSection(id: string): Promise<boolean> {
     return this.musicSections.delete(id);
+  }
+
+  // Music Requests
+  async getMusicRequests(): Promise<MusicRequest[]> {
+    return Array.from(this.musicRequests.values());
+  }
+
+  async createMusicRequest(request: InsertMusicRequest): Promise<MusicRequest> {
+    const id = randomUUID();
+    const musicRequest: MusicRequest = {
+      id,
+      ...request,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.musicRequests.set(id, musicRequest);
+    return musicRequest;
+  }
+
+  async updateMusicRequest(id: string, request: Partial<InsertMusicRequest>): Promise<MusicRequest> {
+    const existingRequest = this.musicRequests.get(id);
+    if (existingRequest) {
+      const updatedRequest: MusicRequest = {
+        ...existingRequest,
+        ...request,
+        updatedAt: new Date(),
+      };
+      this.musicRequests.set(id, updatedRequest);
+      return updatedRequest;
+    }
+    throw new Error('Music request not found');
+  }
+
+  async deleteMusicRequest(id: string): Promise<boolean> {
+    return this.musicRequests.delete(id);
   }
 }
 
@@ -3338,39 +3390,37 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Music Sections
-  async getMusicSections(): Promise<any[]> {
+  async getMusicSections(): Promise<MusicSection[]> {
     try {
       if (!db) throw new Error("Database not available");
-      // Pro není implementována music_sections tabulka
-      console.log("DatabaseStorage: Getting music sections (not implemented yet)");
-      return [];
+      const sections = await db.select().from(musicSections);
+      return sections;
     } catch (error) {
       console.error("Failed to get music sections:", error);
       return [];
     }
   }
 
-  async createMusicSection(section: any): Promise<any> {
+  async createMusicSection(section: InsertMusicSection): Promise<MusicSection> {
     try {
       if (!db) throw new Error("Database not available");
-      console.log("DatabaseStorage: Creating music section (not implemented yet):", section);
-      return {
-        id: randomUUID(),
-        ...section,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const [created] = await db.insert(musicSections).values(section).returning();
+      return created;
     } catch (error) {
       console.error("Failed to create music section:", error);
       throw error;
     }
   }
 
-  async updateMusicSection(id: string, section: any): Promise<any> {
+  async updateMusicSection(id: string, section: Partial<InsertMusicSection>): Promise<MusicSection> {
     try {
       if (!db) throw new Error("Database not available");
-      console.log("DatabaseStorage: Updating music section (not implemented yet):", id, section);
-      return { id, ...section, createdAt: new Date(), updatedAt: new Date() };
+      const [updated] = await db
+        .update(musicSections)
+        .set({ ...section, updatedAt: new Date() })
+        .where(eq(musicSections.id, id))
+        .returning();
+      return updated;
     } catch (error) {
       console.error("Failed to update music section:", error);
       throw error;
@@ -3380,10 +3430,59 @@ export class DatabaseStorage implements IStorage {
   async deleteMusicSection(id: string): Promise<boolean> {
     try {
       if (!db) throw new Error("Database not available");
-      console.log("DatabaseStorage: Deleting music section (not implemented yet):", id);
-      return true;
+      const result = await db.delete(musicSections).where(eq(musicSections.id, id));
+      return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error("Failed to delete music section:", error);
+      return false;
+    }
+  }
+
+  // Music Requests
+  async getMusicRequests(): Promise<MusicRequest[]> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const requests = await db.select().from(musicRequests);
+      return requests;
+    } catch (error) {
+      console.error("Failed to get music requests:", error);
+      return [];
+    }
+  }
+
+  async createMusicRequest(request: InsertMusicRequest): Promise<MusicRequest> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [created] = await db.insert(musicRequests).values(request).returning();
+      return created;
+    } catch (error) {
+      console.error("Failed to create music request:", error);
+      throw error;
+    }
+  }
+
+  async updateMusicRequest(id: string, request: Partial<InsertMusicRequest>): Promise<MusicRequest> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const [updated] = await db
+        .update(musicRequests)
+        .set(request)
+        .where(eq(musicRequests.id, id))
+        .returning();
+      return updated;
+    } catch (error) {
+      console.error("Failed to update music request:", error);
+      throw error;
+    }
+  }
+
+  async deleteMusicRequest(id: string): Promise<boolean> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const result = await db.delete(musicRequests).where(eq(musicRequests.id, id));
+      return (result.rowCount ?? 0) > 0;
+    } catch (error) {
+      console.error("Failed to delete music request:", error);
       return false;
     }
   }

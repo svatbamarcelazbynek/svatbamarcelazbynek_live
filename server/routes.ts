@@ -4,7 +4,7 @@ import express from "express";
 import { storage } from "./storage";
 import { db } from "./db";
 import { z } from "zod";
-import { insertQuestChallengeSchema, registerSchema, loginSchema, uploadedPhotos, questChallenges, questProgress, insertMusicSectionSchema, insertTimelineEventSchema, timelineEventSchema, insertStoryMilestoneSchema } from "../shared/schema";
+import { insertQuestChallengeSchema, registerSchema, loginSchema, uploadedPhotos, questChallenges, questProgress, insertMusicSectionSchema, insertTimelineEventSchema, timelineEventSchema, insertStoryMilestoneSchema, insertMusicRequestSchema } from "../shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -2386,11 +2386,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.put("/api/admin/music-sections/:id", requireAdmin, async (req: AuthRequest, res) => {
     try {
       const { id } = req.params;
-      const validatedData = insertMusicSectionSchema.extend({
-        category: z.enum(['ceremony', 'reception', 'evening_party']),
-        orderIndex: z.coerce.number().min(0)
-      }).partial().parse(req.body);
-
+      const validatedData = insertMusicSectionSchema.partial().parse(req.body);
       const section = await storage.updateMusicSection(id, validatedData);
       res.json(section);
     } catch (error) {

@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, integer, timestamp, boolean, jsonb, index, json, uniqueIndex } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
+import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { relations, sql } from "drizzle-orm";
+import type { InferSelectModel, InferInsertModel } from "drizzle-orm";
 import { z } from "zod";
 import * as crypto from "crypto";
-
-// Session storage table.</old_str>
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -396,6 +396,26 @@ export const insertMusicSectionSchema = createInsertSchema(musicSections).omit({
   createdAt: true,
   updatedAt: true,
 });
+
+// Music Requests Schema
+export const musicRequests = pgTable('music_requests', {
+  id: varchar('id').primaryKey().default(sql`gen_random_uuid()`),
+  songTitle: text('song_title').notNull(),
+  artist: text('artist'),
+  requesterName: text('requester_name'),
+  message: text('message'),
+  isApproved: boolean('is_approved').default(false),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const insertMusicRequestSchema = createInsertSchema(musicRequests);
+export const selectMusicRequestSchema = createSelectSchema(musicRequests);
+
+export type MusicRequest = InferSelectModel<typeof musicRequests>;
+export type InsertMusicRequest = InferInsertModel<typeof musicRequests>;
+
+export type MusicSection = InferSelectModel<typeof musicSections>;
+export type InsertMusicSection = InferInsertModel<typeof musicSections>;
 
 // Schéma pro validaci timeline událostí
 export const timelineEventSchema = z.object({

@@ -16,7 +16,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Music, Plus, Edit, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { MusicSection } from "@shared/schema";
+import type { MusicSection, MusicRequest } from "@shared/schema";
 
 const categoryOptions = [
   { value: "ceremony", label: "🎵 Obřad" },
@@ -45,6 +45,11 @@ export default function ContentManagementMusic() {
   // Fetch music sections
   const { data: musicSections = [], isLoading } = useQuery<MusicSection[]>({
     queryKey: ["/api/music-sections"],
+  });
+
+  // Fetch music requests
+  const { data: musicRequests = [] } = useQuery<MusicRequest[]>({
+    queryKey: ["/api/music-requests"],
   });
 
   // Form setup
@@ -121,6 +126,43 @@ export default function ContentManagementMusic() {
     },
   });
 
+  // Music requests mutations
+  const approveRequestMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/api/admin/music-requests/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ isApproved: true }),
+        headers: { 'Content-Type': 'application/json' }
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/music-requests"] });
+      toast({ title: "Úspěch", description: "Hudební přání bylo schváleno" });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Chyba",
+        description: error.message || "Nepodařilo se schválit hudební přání",
+        variant: "destructive"
+      });
+    },
+  });
+
+  const deleteRequestMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/api/admin/music-requests/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/music-requests"] });
+      toast({ title: "Úspěch", description: "Hudební přání bylo smazáno" });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Chyba",
+        description: error.message || "Nepodařilo se smazat hudební přání",
+        variant: "destructive"
+      });
+    },
+  });
+
   // Handlers
   const handleNew = () => {
     setEditingSection(null);
@@ -149,6 +191,16 @@ export default function ContentManagementMusic() {
   const handleDelete = (id: string) => {
     if (window.confirm("Opravdu chcete smazat tuto hudební sekci?")) {
       deleteSectionMutation.mutate(id);
+    }
+  };
+
+  const handleApproveRequest = (id: string) => {
+    approveRequestMutation.mutate(id);
+  };
+
+  const handleDeleteRequest = (id: string) => {
+    if (window.confirm("Opravdu chcete smazat toto hudební přání?")) {
+      deleteRequestMutation.mutate(id);
     }
   };
 
@@ -379,6 +431,67 @@ export default function ContentManagementMusic() {
             </TableBody>
           </Table>
         )}
+
+        {/* Hudební přání od hostů */}
+        <div className="mt-8">
+          <h3 className="text-lg font-semibold mb-4">Hudební přání od hostů</h3>
+          {musicRequests.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              Žádná hudební přání nebyla zatím odeslána
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Písničка</TableHead>
+                  <TableHead>Interpret</TableHead>
+                  <TableHead>Od koho</TableHead>
+                  <TableHead>Zpráva</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Akce</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {musicRequests.map((request) => (
+                  <TableRow key={request.id}>
+                    <TableCell className="font-medium">{request.songTitle}</TableCell>
+                    <TableCell>{request.artist || "-"}</TableCell>
+                    <TableCell>{request.requesterName || "Anonymní"}</TableCell>
+                    <TableCell className="max-w-xs truncate">
+                      {request.message || "-"}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={request.isApproved ? "default" : "secondary"}>
+                        {request.isApproved ? "Schváleno" : "Čeká na schválení"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        {!request.isApproved && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleApproveRequest(request.id)}
+                            className="text-green-600 hover:text-green-700"
+                          >
+                            Schválit
+                          </Button>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleDeleteRequest(request.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
       </CardContent>
     </Card>
   );
