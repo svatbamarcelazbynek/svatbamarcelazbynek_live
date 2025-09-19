@@ -512,14 +512,6 @@ export async function registerRoutes(app: Express): Promise<void> {
         experienceToNext,
         level: level.level,
         experience: level.experience
-      });eq.level === level.level);
-      const nextLevelReq = levelReqs.find(req => req.level === level.level + 1);
-
-      res.json({
-        ...level,
-        experienceToNext,
-        badge: currentLevelReq?.badge || "🌟",
-        title: currentLevelReq?.title || level.title || "Svatební nováček"
       });
     } catch (error) {
       console.error("Failed to get user level:", error);
