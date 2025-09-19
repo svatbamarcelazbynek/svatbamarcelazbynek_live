@@ -1,6 +1,7 @@
 
 import { storage } from "./storage";
 import { achievementSystem } from "./achievement-system";
+import { achievements } from "../shared/schema";
 
 export async function initAchievements() {
   try {

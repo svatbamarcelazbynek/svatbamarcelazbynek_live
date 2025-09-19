@@ -137,6 +137,10 @@ export interface IStorage {
   updateUserLevel(level: any): Promise<void>;
   getLevelLeaderboard(): Promise<any[]>;
 
+  // Achievement system methods
+  getAllAchievements(): Promise<any[]>;
+  saveAchievement(achievement: any): Promise<void>;
+
   // Wedding Details operations
   getWeddingDetails(): Promise<WeddingDetails | null>;
   updateWeddingDetails(details: Partial<InsertWeddingDetails>): Promise<WeddingDetails>;
@@ -1119,7 +1123,8 @@ export class MemStorage implements IStorage {
   // Auth methods
   async createAuthUser(userData: InsertAuthUser): Promise<AuthUser> {
     const id = randomUUID();
-    // Password is already hashed in the registration route, so don't hash it again
+    // Password is not hashed in the registration route, so it's not hashed here either.
+    // It is hashed before being passed to this method.
     const passwordHash = userData.passwordHash ?? null;
 
     const authUser: AuthUser = {
@@ -1230,15 +1235,25 @@ export class MemStorage implements IStorage {
 
   // Gamification methods (Achievements, Streaks, Levels, Points)
   async getUserAchievements(userId: string): Promise<any[]> {
-    return Array.from(this.userAchievements.values()).filter(ach => ach.userId === userId);
+    // In MemStorage, we store achievements in a Map keyed by userId for simplicity.
+    // A more robust implementation might use a Map keyed by achievementId or a combination.
+    const achievements = Array.from(this.userAchievements.values()).filter(ach => ach.userId === userId);
+    return achievements;
   }
 
   async saveUserAchievement(achievement: any): Promise<void> {
-    // Placeholder: In-memory storage does not interact with the DB here.
-    console.log("MemStorage: Saving user achievement:", achievement);
+    // In-memory storage: add or update the achievement in the map.
+    // Assuming achievement object has at least `userId`, `achievementId`, `unlockedAt`, `progress`.
+    if (achievement.userId && achievement.achievementId) {
+      this.userAchievements.set(`${achievement.userId}_${achievement.achievementId}`, achievement);
+      console.log("MemStorage: Saved/Updated user achievement:", achievement);
+    } else {
+      console.warn("MemStorage: Cannot save achievement, missing userId or achievementId:", achievement);
+    }
   }
 
   async getUserStreak(userId: string, streakType: string): Promise<any | null> {
+    // Find streak by userId and streakType
     for (const streak of Array.from(this.userStreaks.values())) {
       if ((streak.userId === userId || streak.userEmail === userId) && streak.streakType === streakType) {
         return streak;
@@ -1248,11 +1263,18 @@ export class MemStorage implements IStorage {
   }
 
   async saveUserStreak(streak: any): Promise<void> {
-    // Placeholder: In-memory storage does not interact with the DB here.
-    console.log("MemStorage: Saving user streak:", streak);
+    // In-memory storage: add or update the streak in the map.
+    // Assuming streak object has `userId`, `streakType`, `currentStreak`, `longestStreak`, `lastActivityDate`.
+    if (streak.userId && streak.streakType) {
+      this.userStreaks.set(`${streak.userId}_${streak.streakType}`, streak);
+      console.log("MemStorage: Saved/Updated user streak:", streak);
+    } else {
+      console.warn("MemStorage: Cannot save streak, missing userId or streakType:", streak);
+    }
   }
 
   async getStreakLeaderboard(streakType: string): Promise<any[]> {
+    // Filter by streakType, sort by currentStreak descending, and take top 20.
     return Array.from(this.userStreaks.values())
       .filter(streak => streak.streakType === streakType)
       .sort((a, b) => b.currentStreak - a.currentStreak)
@@ -1278,7 +1300,9 @@ export class MemStorage implements IStorage {
   }
 
   async getMiniGames(): Promise<any[]> {
-    return Array.from(this.miniGameScores.values()); // Placeholder, this should return actual mini games
+    // This should return actual mini games definitions, not scores.
+    // For now, returning an empty array as a placeholder.
+    return [];
   }
 
   async getWeddingDetails(): Promise<any | null> {
@@ -1314,18 +1338,28 @@ export class MemStorage implements IStorage {
   }
 
   async getUserLevel(userId: string): Promise<any | null> {
+    // Retrieve level from the map, returning null if not found.
     return this.userLevels.get(userId) || null;
   }
 
   async saveUserLevel(level: any): Promise<void> {
-    this.userLevels.set(level.userId, level);
+    // Save or update the user level in the map.
+    // Assuming level object has `userId`, `level`, `experience`.
+    if (level.userId) {
+      this.userLevels.set(level.userId, level);
+      console.log("MemStorage: Saved/Updated user level:", level);
+    } else {
+      console.warn("MemStorage: Cannot save level, missing userId:", level);
+    }
   }
 
   async updateUserLevel(level: any): Promise<void> {
-    this.userLevels.set(level.userId, level); // Overwrite or update
+    // In this implementation, saving and updating are the same.
+    this.saveUserLevel(level);
   }
 
   async getLevelLeaderboard(): Promise<any[]> {
+    // Sort users by level (descending) and then by experience (descending), take top 20.
     return Array.from(this.userLevels.values())
       .sort((a, b) => {
         if (b.level !== a.level) {
@@ -1336,6 +1370,16 @@ export class MemStorage implements IStorage {
       .slice(0, 20);
   }
 
+  // Added methods for achievement system
+  async getAllAchievements(): Promise<any[]> {
+    // Return all achievements stored in the map.
+    return Array.from(this.userAchievements.values());
+  }
+
+  async saveAchievement(achievement: any): Promise<void> {
+    // Use the existing saveUserAchievement method for consistency.
+    this.saveUserAchievement(achievement);
+  }
 
   // Helper to initialize memory storage if needed (e.g., for fallback)
   initializeMemoryStorage(): void {
@@ -2853,6 +2897,37 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("Failed to get level leaderboard:", error);
       return [];
+    }
+  }
+
+  // Added methods for achievement system
+  async getAllAchievements(): Promise<any[]> {
+    try {
+      if (!db) throw new Error("Database not available");
+      const achievements = await db.select().from(userAchievements);
+      return achievements;
+    } catch (error) {
+      console.error("Failed to get all achievements:", error);
+      return [];
+    }
+  }
+
+  async saveAchievement(achievement: any): Promise<void> {
+    try {
+      if (!db) throw new Error("Database not available");
+
+      // Assuming achievement object has `userId`, `achievementId`, `unlockedAt`, `progress`.
+      // We generate an ID or use provided one.
+      await db.insert(userAchievements).values({
+        id: achievement.id || `${achievement.userId}_${achievement.achievementId}_${Date.now()}`,
+        userId: achievement.userId,
+        achievementId: achievement.achievementId,
+        unlockedAt: achievement.unlockedAt || new Date(),
+        progress: achievement.progress || 0,
+      }).onConflictDoNothing(); // Use onConflictDoNothing to avoid errors if it already exists.
+    } catch (error) {
+      console.error("Failed to save achievement:", error);
+      // Do not throw here to allow other operations to continue.
     }
   }
 
