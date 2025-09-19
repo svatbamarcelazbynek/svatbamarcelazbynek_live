@@ -25,6 +25,7 @@ try {
     outdir: 'dist',
     external: [
       'vite',
+      'vite/dist/node/index.js',
       '../vite.config',
       '../vite.config.ts',
       './vite',
@@ -36,13 +37,18 @@ try {
         name: 'development-externals',
         setup(build) {
           // Mark vite imports as external to prevent bundling
+          build.onResolve({ filter: /^vite$/ }, (args) => {
+            console.log(`📤 Externalizing vite package: ${args.path}`);
+            return { path: args.path, external: true };
+          });
+          
           build.onResolve({ filter: /vite\.ts$/ }, (args) => {
-            console.log(`📤 Externalizing: ${args.path}`);
+            console.log(`📤 Externalizing vite.ts file: ${args.path}`);
             return { path: args.path, external: true };
           });
           
           build.onResolve({ filter: /vite\.config/ }, (args) => {
-            console.log(`📤 Externalizing: ${args.path}`);
+            console.log(`📤 Externalizing vite.config: ${args.path}`);
             return { path: args.path, external: true };
           });
 
