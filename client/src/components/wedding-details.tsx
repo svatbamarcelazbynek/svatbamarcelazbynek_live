@@ -14,6 +14,7 @@ export default function WeddingDetails() {
   // Fetch wedding details from API
   const { data: weddingDetails, isLoading, error } = useQuery({
     queryKey: ["/api/wedding-details"],
+    queryFn: () => fetch("/api/wedding-details").then(res => res.json()),
     retry: 3,
     retryDelay: 1000,
     staleTime: 5 * 60 * 1000, // 5 minutes
@@ -69,24 +70,33 @@ export default function WeddingDetails() {
 
   const weddingDate = new Date(details.weddingDate);
   const formattedDate = format(weddingDate, 'EEEE, d. MMMM yyyy', { locale: cs });
-  const startTime = weddingDate.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const endTime = new Date(weddingDate.getTime() + 4 * 60 * 60 * 1000).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  
+  // Format for all-day events
+  const formatDateForAllDay = (date: Date): string => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}${month}${day}`;
+  };
+
+  const allDayStartDate = formatDateForAllDay(weddingDate);
+  const allDayEndDate = formatDateForAllDay(new Date(weddingDate.getTime() + 24 * 60 * 60 * 1000)); // Next day
 
   const openGoogleCalendar = () => {
     const eventTitle = `Svatba ${details.brideName} a ${details.groomName}`;
-    const eventDescription = `Svatba ve ${details.venue}`;
+    const eventDescription = `Svatba ve ${details.venue}. Začátek svatebního obřadu ve 12:00.`;
     const eventLocation = details.venueAddress;
     
-    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(eventTitle)}&dates=${startTime}/${endTime}&details=${encodeURIComponent(eventDescription)}&location=${encodeURIComponent(eventLocation)}`;
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(eventTitle)}&dates=${allDayStartDate}/${allDayEndDate}&details=${encodeURIComponent(eventDescription)}&location=${encodeURIComponent(eventLocation)}`;
     window.open(url, '_blank');
   };
 
   const openAppleCalendar = () => {
     const eventTitle = `Svatba ${details.brideName} a ${details.groomName}`;
-    const eventDescription = `Svatba ve ${details.venue}`;
+    const eventDescription = `Svatba ve ${details.venue}. Začátek svatebního obřadu ve 12:00.`;
     const eventLocation = details.venueAddress;
     
-    const icsContent = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:${startTime}\nDTEND:${endTime}\nSUMMARY:${eventTitle}\nDESCRIPTION:${eventDescription}\nLOCATION:${eventLocation}\nEND:VEVENT\nEND:VCALENDAR`;
+    const icsContent = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:${allDayStartDate}\nDTEND;VALUE=DATE:${allDayEndDate}\nSUMMARY:${eventTitle}\nDESCRIPTION:${eventDescription}\nLOCATION:${eventLocation}\nEND:VEVENT\nEND:VCALENDAR`;
     const blob = new Blob([icsContent], { type: 'text/calendar' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);

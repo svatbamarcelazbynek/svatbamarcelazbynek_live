@@ -26,15 +26,23 @@ export function formatDateForCalendar(date: Date): string {
   return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 }
 
+export function formatDateForAllDayEvent(date: Date): string {
+  // Format for all-day events (YYYYMMDD format)
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}${month}${day}`;
+}
+
 export function createGoogleCalendarUrl(): string {
-  const startDate = new Date('2025-10-11T12:00:00+02:00');
-  const endDate = new Date('2025-10-11T16:00:00+02:00');
+  const weddingDate = new Date('2025-10-11');
+  const nextDay = new Date('2025-10-12');
   
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: 'Svatba Marcela a Zbyněk',
-    dates: `${formatDateForCalendar(startDate)}/${formatDateForCalendar(endDate)}`,
-    details: 'Svatba ve Stará Pošta, Kovalovice 109',
+    dates: `${formatDateForAllDayEvent(weddingDate)}/${formatDateForAllDayEvent(nextDay)}`,
+    details: 'Svatba ve Stará Pošta, Kovalovice 109. Začátek svatebního obřadu ve 12:00.',
     location: 'Kovalovice 109, Česká republika'
   });
 
